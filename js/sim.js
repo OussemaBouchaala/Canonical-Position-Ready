@@ -165,7 +165,7 @@ export function simulator(ids) {
   if (ids && !ids.includes(mission)) restart(ids.find(m => !st.missions[m]) || ids[0]);
   return html`${missionView(ids)}<div class="sim">
     <section class="terminal"><pre id="screen" role="log" aria-label="Terminal output" tabindex="0">${raw(lines.map(l => html`${l}`).join('\n'))}</pre>
-      <form data-submit="enter"><label for="command">$</label><input id="command" name="command" data-keydown="terminalKey" placeholder="kubectl get pods" autocomplete="off" autocapitalize="off" spellcheck="false"></form></section>
+      <form data-submit="enter"><label for="command">$</label><input id="command" name="command" aria-label="Command" data-keydown="terminalKey" placeholder="kubectl get pods" autocomplete="off" autocapitalize="off" spellcheck="false"></form></section>
     ${clusterView()}</div>
     <p class="buttons">${['kubectl get all', 'kubectl get pods -o wide', 'kubectl get events', 'help'].map(c => html`<button class="quiet" data-click="type ${c}"><code>${c}</code></button>`)}</p>
     <details id="editor"><summary>YAML editor</summary><p class="hint">Send it to the cluster with <code>kubectl apply -f editor</code>. <button class="link" data-click="example">Bring back the example</button></p>
