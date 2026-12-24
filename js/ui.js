@@ -15,7 +15,7 @@ actions.copy = async el => {
 
 // A row of buttons where one is chosen. options = [[value, label], …]; choosing calls the action with the value.
 export const choice = (action, options, current) => html`<span class="choice">${options.map(([value, label]) =>
-  html`<button data-click="${action} ${value}" aria-pressed="${String(value) === String(current)}">${label}</button>`)}</span>`;
+  html`<button data-click="${action} ${value}" aria-pressed="${String(String(value) === String(current))}">${label}</button>`)}</span>`;
 
 export function toast(text) {
   const el = document.createElement('div');

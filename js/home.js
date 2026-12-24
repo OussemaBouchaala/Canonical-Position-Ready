@@ -12,7 +12,7 @@ import { JOBS } from '../content/goals.js';
 const row = (name, title, detail, href) => html`<li><a href="${href}">${icon(name)}<span><b>${title}</b><small>${detail}</small></span>${icon('chevron-right')}</a></li>`;
 
 function next(items) {
-  const open = st.cur && !st.done[st.cur] && lesson(st.cur), item = items.find(i => !i.done), l = open || item?.lesson;
+  const started = st.step[st.cur]?.max > 0 || st.read[st.cur], open = started && !st.done[st.cur] && lesson(st.cur), item = items.find(i => !i.done), l = open || item?.lesson;
   if (!l && !item) return html`<section class="card next"><h2>Everything is done</h2><p>Every lesson and every boss. Time to apply.</p><p><a class="button primary" href="${JOBS[0].url}" target="_blank" rel="noopener">Open the job post</a></p></section>`;
   if (!l) return html`<section class="card next"><p class="kind">${item.track.title}</p><h2>Boss battle</h2><p>${item.track.boss.length} questions on the whole track.</p><p><a class="button primary" href="#boss/${item.track.id}">Start</a></p></section>`;
   const p = st.step[l.id], pct = st.read[l.id] ? 100 : p ? Math.round(100 * (p.max + 1) / stepCount(l)) : 0;

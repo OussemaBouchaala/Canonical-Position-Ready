@@ -56,10 +56,10 @@ export const settings = {
     const p = plan();
     return html`<h1>Settings</h1>
       <section id="you"><h2>You</h2>${row('Name', field('profile name', st.profile.name, 'Name'))}${row('Goal', field('profile role', st.profile.role, 'Goal'))}
-        ${row('Avatar', html`<span class="avatars">${AVATARS.map((a, i) => html`<button data-click="avatar ${i}" aria-pressed="${a === st.profile.avatar}" aria-label="Avatar ${i + 1}">${a}</button>`)}</span>`)}
+        ${row('Avatar', html`<span class="avatars">${AVATARS.map((a, i) => html`<button data-click="avatar ${i}" aria-pressed="${String(a === st.profile.avatar)}" aria-label="Avatar ${i + 1}">${a}</button>`)}</span>`)}
         <label class="setting tall"><span>About you<small>Kube reads this to connect lessons to what you know: studies, jobs, projects.</small></span><textarea rows="4" data-change="profile about">${st.profile.about}</textarea></label></section>
       <section id="appearance"><h2>Appearance</h2>${row('Theme', choice('theme', LISTS.theme, st.theme))}
-        ${row('Colour', html`<span class="swatches">${ACCENTS.map(a => html`<button class="swatch" data-accent="${a}" data-click="pref accent ${a}" aria-pressed="${a === st.prefs.accent}" aria-label="${a}" title="${a}"></button>`)}</span>`)}
+        ${row('Colour', html`<span class="swatches">${ACCENTS.map(a => html`<button class="swatch" data-accent="${a}" data-click="pref accent ${a}" aria-pressed="${String(a === st.prefs.accent)}" aria-label="${a}" title="${a}"></button>`)}</span>`)}
         ${pref('size', 'Text size')}${pref('motion', 'Confetti')}</section>
       <section id="learning"><h2>Learning</h2>${pref('minutes', 'Time per day', `${REVIEW_MIN} minutes of it are for review`)}${pref('studyDays', 'Days per week')}${pref('pyeng', 'Python Engineer track')}
         ${row('Plan starts', html`<input type="date" data-change="start" value="${st.start}" aria-label="Plan starts">`)}<p class="hint">${plural(p.weeks, 'week')}, until ${fmtDate(p.end, true)}. About ${Math.round(p.minutes / 60)} hours of lessons and labs.</p>

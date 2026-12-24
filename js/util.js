@@ -39,12 +39,12 @@ export function morph(old, next) {
   if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return; }
   for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
   for (const { name } of [...old.attributes]) if (!next.hasAttribute(name) && !(name === 'open' && old.nodeName === 'DETAILS')) old.removeAttribute(name);
-  const before = [...old.childNodes], after = [...next.childNodes];
+  const { value, checked } = next, before = [...old.childNodes], after = [...next.childNodes]; // read first: children move from next to old
   after.forEach((n, i) => before[i] ? morph(before[i], n) : old.append(n));
   before.slice(after.length).forEach(n => n.remove());
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(old.nodeName) && old !== document.activeElement) {
-    if (old.type !== 'file' && old.value !== next.value) old.value = next.value;
-    old.checked = next.checked;
+    if (old.type !== 'file' && old.value !== value) old.value = value;
+    old.checked = checked;
   }
 }
 export function fill(el, content) {

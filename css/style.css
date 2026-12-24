@@ -308,6 +308,7 @@ summary { cursor: pointer; }
 #messages { flex: 1; overflow: auto; padding: 1.1rem; display: flex; flex-direction: column; gap: 1rem; }
 .mine { align-self: flex-end; background: var(--card2); border-radius: 12px; padding: .6rem .9rem; max-width: 88%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .md { overflow-wrap: anywhere; }
+.md :is(h3, h4, h5, h6) { font-size: 1.05rem; }
 .md .nested { margin-left: 1.2rem; }
 .md blockquote { border-left: 3px solid var(--line); padding-left: .8rem; color: var(--mut); }
 .prompts { padding: 0 1.1rem 1rem; }
