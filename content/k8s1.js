@@ -4,7 +4,7 @@ export default {
   intro: 'The biggest gap on your CV. We go slowly, with the simulator in every lesson: read a concept, then type the commands and watch the cluster react.',
   lessons: [
     {
-      id: 'k1', title: 'Why Kubernetes? The declarative mindset', xp: 80, min: 25, diagram: 'k8sArch', mission: 'first',
+      id: 'k1', title: 'Why Kubernetes? The declarative mindset', xp: 80, min: 25, diagram: 'k8sArch', missions: ['first'],
       body: `<p>Docker runs containers on <b>one</b> machine. In production you have many machines, containers crash, traffic spikes, nodes die. Kubernetes is a system where you <b>declare the desired state</b> ("3 copies of cvapi:0.3, reachable on port 80") and controllers work 24/7 to make reality match.</p>
 <div class="analogy">🌡️ <b>Thermostat analogy:</b> you don't say "heat for 10 minutes". You say "I want 21°C". The thermostat keeps checking and correcting. Kubernetes controllers are thermostats for your apps. This loop is called <b>reconciliation</b>.</div>
 <h3>The pieces (see diagram)</h3>
@@ -85,15 +85,31 @@ kubectl get --raw /api/v1/namespaces/default/pods | head -c 120`,
         }
       ],
       lab: {
-        title: 'Install MicroK8s for real',
+        title: 'Install MicroK8s for real', where: 'cluster',
         steps: [
-          { min: 30, t: 'Install MicroK8s with snap (in your terminal)', c: 'sudo snap install microk8s --classic --channel=1.31/stable' },
+          {
+            min: 30, t: 'Install MicroK8s with snap (in your terminal)',
+            c: 'microk8s version || sudo snap install microk8s --classic --channel=1.31/stable',
+            how: ['MicroK8s is already installed on your PC, so this only prints the version.']
+          },
           {
             t: 'Add yourself to the group and wait until ready',
-            c: 'sudo usermod -aG microk8s $USER && newgrp microk8s && microk8s status --wait-ready'
+            c: 'groups | grep -q microk8s || sudo usermod -aG microk8s $USER; microk8s status --wait-ready',
+            how: [
+              'If you were just added to the group, log out and back in (or run `newgrp microk8s` in that terminal).',
+              'Also own the config folder: `sudo chown -R $USER ~/.kube`.'
+            ],
+            see: 'microk8s is running, then a list of addons.'
           },
-          { t: 'Alias kubectl', c: `echo "alias kubectl='microk8s kubectl'" >> ~/.bashrc && source ~/.bashrc` },
-          { t: 'See your cluster', c: 'kubectl get nodes -o wide && kubectl get pods -A' }
+          {
+            t: 'Alias kubectl', c: `echo "alias kubectl='microk8s kubectl'" >> ~/.bashrc && source ~/.bashrc`,
+            how: ['Alternative without an alias: `sudo snap alias microk8s.kubectl kubectl` (works in every shell and script).'],
+            see: 'Typing kubectl version prints a Client and Server version.'
+          },
+          {
+            t: 'See your cluster', c: 'kubectl get nodes -o wide && kubectl get pods -A',
+            how: ['One node (your PC) and the system pods (calico, coredns, …).'], see: "Your PC's hostname with STATUS Ready."
+          }
         ]
       },
       videos: [
@@ -106,7 +122,7 @@ kubectl get --raw /api/v1/namespaces/default/pods | head -c 120`,
       ]
     },
     {
-      id: 'k2', title: 'Pods, Deployments & ReplicaSets', xp: 100, min: 35, diagram: 'objects', mission: 'deploy',
+      id: 'k2', title: 'Pods, Deployments & ReplicaSets', xp: 100, min: 35, diagram: 'objects', missions: ['deploy'],
       body: `<p><b>Pod</b> = smallest unit: one (or a few tightly coupled) containers sharing an IP and volumes. Pods are <b>mortal</b>: you never create them by hand in production.</p>
 <p><b>Deployment</b> = "keep N pods of this template alive, and update them safely". It creates a <b>ReplicaSet</b> which creates pods.</p>
 <pre>apiVersion: apps/v1
@@ -221,12 +237,27 @@ spec:
         image: ghcr.io/you/cvapi:0.1.0`
       },
       lab: {
-        title: 'Real cluster: deploy & self-heal',
+        title: 'Real cluster: deploy & self-heal', where: 'cluster',
         steps: [
-          { t: 'Create a deployment', c: 'kubectl create deployment web --image=nginx:1.27 --replicas=3' },
-          { t: 'Watch pods (keep this open in a 2nd terminal)', c: 'kubectl get pods -w' },
-          { t: 'Delete one pod, watch it come back', c: 'kubectl delete pod $(kubectl get pods -l app=web -o name | head -1)' },
-          { t: 'Export the YAML Kubernetes generated and study it', c: 'kubectl get deploy web -o yaml > web.yaml' }
+          {
+            t: 'Create a deployment', c: 'kubectl create deployment web --image=nginx:1.27 --replicas=3',
+            how: ['This uses nginx on purpose: one thing at a time. Your own image comes in k5.'], see: 'deployment.apps/web created'
+          },
+          {
+            t: 'Watch pods (keep this open in a 2nd terminal)', c: 'kubectl get pods -w',
+            how: ['Open a **second** terminal for this and leave it running; -w means watch.']
+          },
+          {
+            t: 'Delete one pod, watch it come back', c: 'kubectl delete pod $(kubectl get pods -l app=web -o name | head -1)',
+            how: ['Back in the first terminal. In the second, one pod goes Terminating and a new one appears within seconds.'],
+            see: 'Still 3 pods Running, one with a younger AGE.'
+          },
+          {
+            t: 'Export the YAML Kubernetes generated and study it', c: 'cd {dir} && kubectl get deploy web -o yaml > web.yaml',
+            how: [
+              'Open {dir}/web.yaml. Find replicas, selector.matchLabels, template.metadata.labels and the container image. Everything else Kubernetes filled in for you.'
+            ]
+          }
         ]
       },
       videos: [{ l: 'Pods vs Deployments vs ReplicaSets', q: 'kubernetes pods deployments replicasets explained' }],
@@ -236,7 +267,7 @@ spec:
       ]
     },
     {
-      id: 'k3', title: 'Services: stable networking', xp: 100, min: 30, diagram: 'service', mission: 'expose',
+      id: 'k3', title: 'Services: stable networking', xp: 100, min: 30, diagram: 'service', missions: ['expose'],
       body: `<p>Pods get new IPs every time they are recreated. A <b>Service</b> gives a stable virtual IP + DNS name and load-balances to all pods matching its <b>selector</b>.</p>
 <pre>apiVersion: v1
 kind: Service
@@ -335,19 +366,29 @@ spec:
   type: [[ClusterIP]]`
       },
       lab: {
-        title: 'Expose and call it',
+        title: 'Expose and call it', where: 'cluster',
         steps: [
-          { t: 'Expose the deployment', c: 'kubectl expose deployment web --port=80 --type=ClusterIP' },
-          { t: 'Call it from a temporary pod', c: 'kubectl run tmp --rm -it --image=busybox -- wget -qO- http://web' },
-          { t: 'See the endpoints (pod IPs behind the service)', c: 'kubectl get endpoints web' },
-          { t: 'Port-forward to your laptop', c: 'kubectl port-forward svc/web 8080:80' }
+          { t: 'Expose the deployment', c: 'kubectl expose deployment web --port=80 --type=ClusterIP', see: 'service/web exposed' },
+          {
+            t: 'Call it from a temporary pod', c: 'kubectl run tmp --rm -it --image=busybox -- wget -qO- http://web',
+            how: ['--rm deletes the pod afterwards; -it needs your own terminal.', '"web" works as a hostname thanks to cluster DNS.'],
+            see: 'The nginx welcome HTML.'
+          },
+          {
+            t: 'See the endpoints (pod IPs behind the service)', c: 'kubectl get endpoints web',
+            how: ['These are the pod IPs the Service load-balances to. Delete a pod and run it again: the IPs change, the Service name does not.']
+          },
+          {
+            t: 'Port-forward to your laptop', c: 'kubectl port-forward svc/web 8080:80',
+            how: ['It blocks while forwarding: open http://localhost:8080 in the browser, then Ctrl+C.']
+          }
         ]
       },
       videos: [{ l: 'Kubernetes Services explained', q: 'kubernetes services clusterip nodeport loadbalancer explained' }],
       docs: [{ t: 'Service', u: 'https://kubernetes.io/docs/concepts/services-networking/service/' }]
     },
     {
-      id: 'k4', title: 'Scaling, rolling updates & rollbacks', xp: 100, min: 30, diagram: 'rollout', mission: 'rollout',
+      id: 'k4', title: 'Scaling, rolling updates & rollbacks', xp: 100, min: 30, diagram: 'rollout', missions: ['rollout'],
       body: `<pre>kubectl scale deployment cvapi --replicas=5
 kubectl set image deployment/cvapi api=ghcr.io/you/cvapi:0.2.0
 kubectl rollout status deployment/cvapi
@@ -434,14 +475,23 @@ cvapi-6c4b-p2x   1/1   Running   0   43s   ← Ready only after the model loaded
         }
       ],
       lab: {
-        title: 'Roll forward, roll back',
+        title: 'Roll forward, roll back', where: 'cluster',
         steps: [
-          { t: 'Update the image', c: 'kubectl set image deployment/web nginx=nginx:1.27-alpine' },
-          { t: 'Watch it', c: 'kubectl rollout status deployment/web' },
           {
-            t: 'Break it on purpose (bad tag) and watch pods fail', c: 'kubectl set image deployment/web nginx=nginx:doesnotexist && kubectl get pods'
+            t: 'Update the image', c: 'kubectl set image deployment/web nginx=nginx:1.27-alpine',
+            how: ['nginx is the container name inside the web deployment (kubectl get deploy web -o yaml shows it).']
           },
-          { t: 'Roll back', c: 'kubectl rollout undo deployment/web' }
+          { t: 'Watch it', c: 'kubectl rollout status deployment/web', see: 'deployment "web" successfully rolled out' },
+          {
+            t: 'Break it on purpose (bad tag) and watch pods fail', c: 'kubectl set image deployment/web nginx=nginx:doesnotexist && kubectl get pods',
+            how: ['Wait 20 seconds and run `kubectl get pods` again. The old pods keep running: a rolling update never kills the healthy ones first.'],
+            see: 'New pods in ErrImagePull / ImagePullBackOff.'
+          },
+          {
+            t: 'Roll back', c: 'kubectl rollout undo deployment/web',
+            how: ['Check: `kubectl rollout history deployment/web`.', 'Clean up after k6: `kubectl delete deploy web && kubectl delete svc web`.'],
+            see: 'deployment.apps/web rolled back'
+          }
         ]
       },
       videos: [
@@ -451,7 +501,7 @@ cvapi-6c4b-p2x   1/1   Running   0   43s   ← Ready only after the model loaded
       docs: [{ t: 'Probes', u: 'https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/' }]
     },
     {
-      id: 'k5', title: 'ConfigMaps, Secrets, Volumes & Namespaces', xp: 100, min: 35, diagram: 'config', mission: 'config',
+      id: 'k5', title: 'ConfigMaps, Secrets, Volumes & Namespaces', xp: 100, min: 35, diagram: 'config', missions: ['config'],
       body: `<p>Never bake config into images. Inject it:</p>
 <pre>kubectl create configmap cvapi-cfg --from-literal=CONF_THRESHOLD=0.4
 kubectl create secret generic mlflow-cred --from-literal=PASSWORD=s3cr3t</pre>
@@ -544,12 +594,88 @@ sleep 60; kubectl exec deploy/cvapi -- cat /etc/cvapi/threshold`,
         { q: 'In Juju on Kubernetes, a model maps to…', o: ['a pod', 'a namespace', 'a node', 'a container'], a: 1, e: 'One model = one namespace.' }
       ],
       lab: {
-        title: 'Config-driven API',
+        title: 'Config-driven API', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c feat/threshold`,
+        note: 'From here on you deploy your own reviews-api image, not nginx.',
         steps: [
-          { min: 15, t: 'Make CONF_THRESHOLD in your API read from env', c: '' },
-          { min: 15, t: 'Create the configmap and reference it', c: 'kubectl create configmap cvapi-cfg --from-literal=CONF_THRESHOLD=0.4' },
-          { min: 15, t: 'Enable storage and create a PVC', c: 'microk8s enable hostpath-storage' },
-          { t: 'Create a namespace and deploy there', c: 'kubectl create ns dev && kubectl -n dev get all' }
+          {
+            min: 15, t: 'Make CONF_THRESHOLD in your API read from env', c: '',
+            how: [
+              'Your LinearSVC gives a score: above 0 means REAL. Make the cut-off configurable in app/api.py:',
+              {
+                code: `import os
+THRESHOLD = float(os.environ.get("REVIEW_THRESHOLD", "0"))
+
+# in predict():
+score = float(model.decision_function([review.text])[0])
+return Prediction(label="REAL" if score > THRESHOLD else "FAKE")`
+              },
+              'Try it: `REVIEW_THRESHOLD=0.5 ../venv/bin/uvicorn api:app` from app/.',
+              'Rebuild the image as 0.2.0: `docker build -f Dockerfile.api -t reviews-api:0.2.0 .`, then import it into MicroK8s:',
+              { code: 'docker save reviews-api:0.2.0 | microk8s ctr image import -' }
+            ]
+          },
+          {
+            min: 15, t: 'Create the configmap and reference it', c: 'kubectl create configmap reviews-cfg --from-literal=REVIEW_THRESHOLD=0.4',
+            how: [
+              'Write {dir}/reviews.yaml and apply it with `kubectl apply -f reviews.yaml`:',
+              {
+                file: 'reviews.yaml',
+                code: `apiVersion: apps/v1
+kind: Deployment
+metadata: { name: reviews-api }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: reviews-api } }
+  template:
+    metadata: { labels: { app: reviews-api } }
+    spec:
+      containers:
+      - name: api
+        image: reviews-api:0.2.0
+        imagePullPolicy: Never
+        ports: [{ containerPort: 8000 }]
+        envFrom: [{ configMapRef: { name: reviews-cfg } }]
+        readinessProbe: { httpGet: { path: /ready, port: 8000 } }
+        livenessProbe: { httpGet: { path: /health, port: 8000 } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: reviews-api }
+spec:
+  selector: { app: reviews-api }
+  ports: [{ port: 80, targetPort: 8000 }]`
+              },
+              'imagePullPolicy: Never uses the image you imported instead of pulling it.',
+              'Check: `kubectl exec deploy/reviews-api -- env | grep REVIEW`.'
+            ],
+            see: 'REVIEW_THRESHOLD=0.4'
+          },
+          {
+            min: 15, t: 'Enable storage and create a PVC', c: 'microk8s enable hostpath-storage',
+            how: [
+              'Then create a claim and check it binds:',
+              {
+                file: 'pvc.yaml',
+                code: `apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: reviews-data }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }`
+              },
+              '`kubectl apply -f pvc.yaml && kubectl get pvc`'
+            ],
+            see: 'reviews-data Bound'
+          },
+          {
+            t: 'Create a namespace and deploy there',
+            c: 'kubectl create ns dev && kubectl -n dev create configmap reviews-cfg --from-literal=REVIEW_THRESHOLD=0.4 && kubectl -n dev apply -f reviews.yaml && kubectl -n dev get all',
+            how: ['The same YAML works in any namespace: namespaces are folders for objects.'], see: '2 reviews-api pods Running in dev.'
+          }
         ]
       },
       videos: [
@@ -562,7 +688,7 @@ sleep 60; kubectl exec deploy/cvapi -- cat /etc/cvapi/threshold`,
       ]
     },
     {
-      id: 'k6', title: 'Debugging like a pro', xp: 100, min: 30, mission: 'debug',
+      id: 'k6', title: 'Debugging like a pro', xp: 100, min: 30, missions: ['debug'],
       body: `<p>The interview killer question: "a pod is not working, what do you do?" Answer with this ladder:</p>
 <pre>kubectl get pods                       # STATUS column tells the story
 kubectl describe pod &lt;p&gt;               # Events at the bottom!
@@ -653,11 +779,21 @@ KeyError: 'DB_URL'`,
         }
       ],
       lab: {
-        title: 'Break & fix',
+        title: 'Break & fix', where: 'cluster',
         steps: [
-          { t: 'Deploy an image that crashes', c: 'kubectl create deployment crash --image=busybox -- sh -c "echo boom; exit 1"' },
-          { t: 'Diagnose it with describe + logs --previous', c: 'kubectl describe pod -l app=crash; kubectl logs -l app=crash --previous' },
-          { t: 'Clean up', c: 'kubectl delete deployment crash' }
+          {
+            t: 'Deploy an image that crashes', c: 'kubectl create deployment crash --image=busybox -- sh -c "echo boom; exit 1"',
+            see: 'Within a minute: CrashLoopBackOff'
+          },
+          {
+            t: 'Diagnose it with describe + logs --previous', c: 'kubectl describe pod -l app=crash; kubectl logs -l app=crash --previous',
+            how: [
+              'describe → Events at the bottom; logs --previous shows the output of the crashed attempt.',
+              'Practise the same on your app: set REVIEW_THRESHOLD=abc in the configmap, `kubectl rollout restart deploy/reviews-api`, and diagnose the ValueError.'
+            ],
+            see: 'Back-off restarting failed container, and "boom" in the logs.'
+          },
+          { t: 'Clean up', c: 'kubectl delete deployment crash', see: 'deployment.apps "crash" deleted' }
         ]
       },
       videos: [{ l: 'Kubernetes troubleshooting', q: 'kubernetes troubleshooting crashloopbackoff imagepullbackoff' }],

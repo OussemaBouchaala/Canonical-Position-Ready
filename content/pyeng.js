@@ -114,11 +114,27 @@ print(count(FakeDetector(), b""))`,
         }
       ],
       lab: {
-        title: 'Refactor one module',
+        title: 'Refactor one module', where: 'etl',
+        setup: `cd {etl}
+git switch -c lab/e1-dataclasses`,
         steps: [
-          { min: 40, t: 'Pick a module from your YOLO or ETL project and replace loose dicts with dataclasses', c: '' },
-          { min: 30, t: 'Add a Protocol for the model or data source and type the functions that use it', c: '' },
-          { min: 30, t: 'Run mypy in strict mode and fix what it finds', c: 'mypy --strict src/' }
+          {
+            min: 40, t: 'Pick a module from your YOLO or ETL project and replace loose dicts with dataclasses', c: '',
+            how: [
+              'The sponsor module builds dicts of names; return a frozen dataclass instead, e.g. `@dataclass(frozen=True) class Sponsor: raw: str; clean: str; is_institution: bool`.'
+            ]
+          },
+          {
+            min: 30, t: 'Add a Protocol for the model or data source and type the functions that use it', c: '',
+            how: [
+              'Write `class CountryResolver(Protocol): def resolve(self, name: str) -> str: ...` and pass it into clean_country, so tests can use a fake instead of pycountry.'
+            ]
+          },
+          {
+            min: 30, t: 'Run mypy in strict mode and fix what it finds', c: 'venv/bin/mypy --strict src/',
+            how: ['Fix errors one by one. `pandas-stubs` adds pandas types: `venv/bin/pip install pandas-stubs`.'],
+            see: 'Success: no issues found'
+          }
         ]
       },
       videos: [
@@ -221,11 +237,23 @@ def is_known_patient(pid):
         }
       ],
       lab: {
-        title: 'Profile something real',
+        title: 'Profile something real', where: 'etl',
+        setup: `cd {etl}
+source venv/bin/activate`,
         steps: [
-          { min: 30, t: 'Profile your ETL or inference script and save the top 10 functions', c: 'python -m cProfile -s cumtime main.py | head -30' },
-          { min: 40, t: 'Fix the biggest hot spot and measure the speed-up with timeit', c: 'python -m timeit -s "import mymod" "mymod.hot()"' },
-          { min: 15, t: 'Write the before/after numbers in your README', c: '' }
+          {
+            min: 30, t: 'Profile your ETL or inference script and save the top 10 functions',
+            c: 'python -m cProfile -s cumtime src/04_harmonize_drugs.py | head -30',
+            how: ['The drug harmonisation step is the slowest one. Save the output to profile-before.txt.']
+          },
+          {
+            min: 40, t: 'Fix the biggest hot spot and measure the speed-up with timeit', c: 'python -m timeit -s "import mymod" "mymod.hot()"',
+            how: [
+              'Usual hot spots: fuzzy matching inside a loop (cache it with functools.lru_cache), or row-by-row df.apply (vectorise or map a dict).',
+              `Time the function before and after: \`python -m timeit -s "from clinical_etl.drugs import clean_drug" "clean_drug('Paracetamol 500mg')"\`.`
+            ]
+          },
+          { min: 15, t: 'Write the before/after numbers in your README', c: '', how: ['A small table in README.md: function, before, after, why.'] }
         ]
       },
       videos: [
@@ -343,11 +371,28 @@ asyncio.run(main())`,
         }
       ],
       lab: {
-        title: 'Race the three models',
+        title: 'Race the three models', where: 'labs',
         steps: [
-          { min: 45, t: 'Download 50 URLs sequentially, then with ThreadPoolExecutor, then with asyncio + httpx; time each', c: 'pip install httpx' },
-          { min: 30, t: 'Run a CPU-heavy function on 8 inputs with threads, then processes; compare', c: '' },
-          { t: 'Write one sentence per result explaining why', c: '' }
+          {
+            min: 45,
+            t: 'Download 50 URLs sequentially, then with ThreadPoolExecutor, then with asyncio + httpx; time each',
+            c: 'cd {dir} && python3 -m venv venv && venv/bin/pip install httpx',
+            how: [
+              'Write race.py with three functions over the same 50 URLs (e.g. https://httpbin.org/delay/1 ×50): a for loop with urllib, ThreadPoolExecutor(max_workers=20), and asyncio.gather with httpx.AsyncClient. Time each with time.perf_counter().'
+            ]
+          },
+          {
+            min: 30, t: 'Run a CPU-heavy function on 8 inputs with threads, then processes; compare', c: '',
+            how: [
+              'cpu.py: a function that counts primes below 2_000_000, run on 8 inputs with ThreadPoolExecutor and then ProcessPoolExecutor. Your PC has 12 cores: watch them in `htop`.'
+            ]
+          },
+          {
+            t: 'Write one sentence per result explaining why', c: '',
+            how: [
+              "Write the results in this lesson's Notes: threads and asyncio win for waiting on the network; only processes win for CPU work because of the GIL."
+            ]
+          }
         ]
       },
       videos: [
@@ -454,11 +499,45 @@ with grpc.insecure_channel("localhost:50051") as ch:
         }
       ],
       lab: {
-        title: 'Your first gRPC service',
+        title: 'Your first gRPC service', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c feat/grpc
+mkdir -p grpc && cd grpc`,
         steps: [
-          { min: 30, t: 'Install the tools and write detect.proto with one Detect RPC', c: 'pip install grpcio grpcio-tools' },
-          { min: 10, t: 'Generate the Python stubs', c: 'python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. detect.proto' },
-          { min: 60, t: 'Implement the server, call it from a client, then add a server-streaming RPC', c: '' }
+          {
+            min: 30, t: 'Install the tools and write detect.proto with one Detect RPC', c: '../venv/bin/pip install grpcio grpcio-tools',
+            how: [
+              'Write grpc/review.proto:',
+              {
+                file: 'review.proto',
+                code: `syntax = "proto3";
+package reviews;
+
+service Classifier {
+  rpc Classify (ReviewRequest) returns (ReviewReply);
+  rpc ClassifyStream (stream ReviewRequest) returns (stream ReviewReply);
+}
+
+message ReviewRequest { string text = 1; }
+message ReviewReply { string label = 1; float score = 2; }`
+              }
+            ]
+          },
+          {
+            min: 10, t: 'Generate the Python stubs',
+            c: '../venv/bin/python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. review.proto',
+            see: 'review_pb2.py and review_pb2_grpc.py'
+          },
+          {
+            min: 60, t: 'Implement the server, call it from a client, then add a server-streaming RPC', c: '',
+            how: [
+              'server.py: subclass review_pb2_grpc.ClassifierServicer, load the pipeline like api.py, implement Classify with predict_label; serve on port 50051.',
+              'client.py: open a channel, call Classify, print the label.',
+              'Then ClassifyStream: for request in request_iterator: yield a reply.'
+            ]
+          }
         ]
       },
       videos: [{ l: 'gRPC in Python', q: 'grpc python tutorial protobuf' }, { l: 'REST vs gRPC', q: 'rest vs grpc explained' }],
@@ -564,16 +643,35 @@ Description: count frames in a video folder
         }
       ],
       lab: {
-        title: 'Package your CLI',
+        title: 'Package your CLI', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c feat/cli-snap`,
         steps: [
-          { min: 20, t: 'Make a tiny CLI with a [project.scripts] entry in pyproject.toml', c: '' },
           {
-            min: 45, t: 'Write snap/snapcraft.yaml (base core24, plugin python) and build it', c: 'sudo snap install snapcraft --classic && snapcraft'
+            min: 20, t: 'Make a tiny CLI with a [project.scripts] entry in pyproject.toml', c: '',
+            how: [
+              'Add app/cli.py with `def main(): print(predict_label(load_model(), " ".join(sys.argv[1:])))`, and a minimal pyproject.toml with `[project.scripts] fake-review = "cli:main"`.',
+              'Test: `pip install -e . && fake-review "BEST PRODUCT EVER"`.'
+            ]
           },
-          { min: 10, t: 'Install your snap locally and run it', c: 'sudo snap install ./mytool_*.snap --dangerous' },
+          {
+            min: 45, t: 'Write snap/snapcraft.yaml (base core24, plugin python) and build it', c: 'sudo snap install snapcraft --classic && snapcraft',
+            how: [
+              'snap/snapcraft.yaml: name fake-review, base core24, confinement strict, a part with plugin python and source ., an app with command bin/fake-review.',
+              'snapcraft builds in an LXD container: if asked, `sudo snap install lxd && sudo lxd init --auto`.'
+            ]
+          },
+          {
+            min: 10, t: 'Install your snap locally and run it',
+            c: 'sudo snap install ./fake-review_*.snap --dangerous && fake-review "Fits well, good fabric."',
+            see: 'REAL'
+          },
           {
             min: 60, t: 'Bonus: build a .deb with dh-python and check it with lintian',
-            c: 'sudo apt install devscripts dh-python && debuild -us -uc && lintian ../*.deb'
+            c: 'sudo apt install devscripts dh-python && debuild -us -uc && lintian ../*.deb',
+            how: ['Optional: debian/ folder with `dh_make --python`, then debuild and lintian.']
           }
         ]
       },
@@ -688,11 +786,22 @@ https://snapcraft.io 200`,
         }
       ],
       lab: {
-        title: 'Hello, Go',
+        title: 'Hello, Go', where: 'labs',
         steps: [
-          { min: 120, t: 'Install Go and finish the first two sections of the Tour of Go', c: 'sudo snap install go --classic' },
-          { min: 60, t: 'Write a Go CLI that downloads 10 URLs concurrently with goroutines', c: 'go mod init urlcheck && go run .' },
-          { min: 30, t: "Read 50 lines of Pebble's source and explain one function to Kube", c: '' }
+          {
+            min: 120, t: 'Install Go and finish the first two sections of the Tour of Go', c: 'go version || sudo snap install go --classic',
+            how: ['go.dev/tour: do "Basics" and "Methods and interfaces".']
+          },
+          {
+            min: 60, t: 'Write a Go CLI that downloads 10 URLs concurrently with goroutines', c: 'cd {dir} && go mod init urlcheck && go run .',
+            how: ['main.go: a sync.WaitGroup, one goroutine per URL with http.Get, results sent on a channel and printed with status and time.']
+          },
+          {
+            min: 30, t: "Read 50 lines of Pebble's source and explain one function to Kube", c: '',
+            how: [
+              'Read github.com/canonical/pebble internal/overlord/servstate (the service manager inside every charm container). Explain one function to 🤖 Kube in your own words.'
+            ]
+          }
         ]
       },
       videos: [{ l: 'Go for Python developers', q: 'golang for python developers' }, { l: 'Go in 100 seconds', q: 'go in 100 seconds fireship' }],

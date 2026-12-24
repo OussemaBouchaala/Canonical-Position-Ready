@@ -83,10 +83,37 @@ curl -s -H 'Host: cv.local' http://127.0.0.1/api/health`,
         }
       ],
       lab: {
-        title: 'Route /api to your service',
+        title: 'Route /api to your service', where: 'cluster', note: 'Needs the reviews-api Service from k5 (default namespace).',
         steps: [
-          { t: 'Enable ingress and apply the manifest', c: 'microk8s enable ingress && kubectl apply -f ingress.yaml' },
-          { t: 'Add cv.local to hosts and curl', c: 'curl http://cv.local/api/health' }
+          {
+            t: 'Enable ingress and apply the manifest', c: 'microk8s enable ingress && kubectl apply -f ingress.yaml',
+            how: [
+              'Write {dir}/ingress.yaml:',
+              {
+                file: 'ingress.yaml',
+                code: `apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: main
+  annotations: { nginx.ingress.kubernetes.io/rewrite-target: /$2 }
+spec:
+  ingressClassName: public
+  rules:
+  - host: reviews.local
+    http:
+      paths:
+      - path: /api(/|$)(.*)
+        pathType: ImplementationSpecific
+        backend: { service: { name: reviews-api, port: { number: 80 } } }`
+              },
+              'The rewrite turns /api/health into /health for your app.'
+            ]
+          },
+          {
+            t: 'Add cv.local to hosts and curl',
+            c: 'echo "127.0.0.1 reviews.local" | sudo tee -a /etc/hosts && curl http://reviews.local/api/health',
+            see: '{"status":"ok"}'
+          }
         ]
       },
       videos: [{ l: 'Ingress explained', q: 'kubernetes ingress explained nginx ingress controller' }],
@@ -175,10 +202,26 @@ Rollback was a success! Happy Helming!`
         }
       ],
       lab: {
-        title: 'Helm chart for your CV API',
+        title: 'Helm chart for your CV API', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c deploy/helm
+mkdir -p deploy && cd deploy`,
         steps: [
-          { min: 40, t: 'helm create and adapt to your image + probes', c: 'sudo snap install helm --classic && helm create cvapi' },
-          { min: 15, t: 'Install with 2 replicas, upgrade to 4', c: 'helm install cv ./cvapi && helm upgrade cv ./cvapi --set replicaCount=4' }
+          {
+            min: 40, t: 'helm create and adapt to your image + probes', c: 'helm version || sudo snap install helm --classic; helm create reviews-api',
+            how: [
+              'In deploy/reviews-api/values.yaml set: `image.repository: reviews-api`, `image.tag: 0.2.0`, `image.pullPolicy: Never`, `service.port: 80`.',
+              'In templates/deployment.yaml set containerPort to 8000 and the probes to /health (liveness) and /ready (readiness).',
+              'Check what it renders: `helm template rv ./reviews-api | less`.'
+            ]
+          },
+          {
+            min: 15, t: 'Install with 2 replicas, upgrade to 4',
+            c: 'helm install rv ./reviews-api --set replicaCount=2 && helm upgrade rv ./reviews-api --set replicaCount=4 && kubectl get pods -l app.kubernetes.io/instance=rv',
+            how: ['`helm history rv` shows both revisions; `helm rollback rv 1` goes back.'], see: '4 pods Running'
+          }
         ]
       },
       videos: [{ l: 'Helm tutorial', q: 'helm chart tutorial beginners' }],
@@ -249,13 +292,24 @@ trainer-0   0/1    OOMKilled 3
         { q: 'Nightly retraining should be a…', o: ['Deployment', 'CronJob', 'Service', 'DaemonSet'], a: 1, e: 'CronJob creates Jobs on a schedule.' }
       ],
       lab: {
-        title: 'Autoscale',
+        title: 'Autoscale', where: 'cluster',
         steps: [
           {
             min: 25, t: 'Enable metrics-server, add requests, create HPA',
-            c: 'microk8s enable metrics-server && kubectl autoscale deployment web --min=2 --max=6 --cpu-percent=50'
+            c: 'microk8s enable metrics-server && kubectl set resources deploy/reviews-api --requests=cpu=100m,memory=256Mi && kubectl autoscale deployment reviews-api --min=2 --max=6 --cpu-percent=50',
+            how: ['The HPA computes % of the CPU request, so requests must be set first.']
           },
-          { min: 15, t: 'Generate load and watch', c: 'kubectl get hpa -w' }
+          {
+            min: 15, t: 'Generate load and watch', c: 'kubectl get hpa -w',
+            how: [
+              'In a second terminal, send load from inside the cluster:',
+              {
+                code: `kubectl run load --rm -it --image=busybox -- sh -c 'while true; do wget -q -O- --post-data "{\\"text\\":\\"great\\"}" --header "Content-Type: application/json" http://reviews-api/predict >/dev/null; done'`
+              },
+              'Watch TARGETS climb and REPLICAS grow; stop the load with Ctrl+C and watch them shrink after ~5 minutes.'
+            ],
+            see: 'REPLICAS going from 2 up to 6.'
+          }
         ]
       },
       videos: [
@@ -335,7 +389,44 @@ no`
           e: 'ClusterRole + ClusterRoleBinding.'
         }
       ],
-      lab: { title: 'Least privilege', steps: [{ min: 20, t: 'Create SA, Role, RoleBinding and test with auth can-i', c: '' }] },
+      lab: {
+        title: 'Least privilege', where: 'cluster',
+        steps: [
+          {
+            min: 20, t: 'Create SA, Role, RoleBinding and test with auth can-i', c: '',
+            how: [
+              'Write {dir}/rbac.yaml: a ServiceAccount that may only read pods in default:',
+              {
+                file: 'rbac.yaml',
+                code: `apiVersion: v1
+kind: ServiceAccount
+metadata: { name: reader }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: pod-reader }
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: reader-reads-pods }
+subjects: [{ kind: ServiceAccount, name: reader, namespace: default }]
+roleRef: { kind: Role, name: pod-reader, apiGroup: rbac.authorization.k8s.io }`
+              },
+              '`kubectl apply -f rbac.yaml`, then test:',
+              {
+                code: `kubectl auth can-i list pods --as=system:serviceaccount:default:reader
+kubectl auth can-i delete pods --as=system:serviceaccount:default:reader
+kubectl auth can-i list secrets --as=system:serviceaccount:default:reader`
+              }
+            ],
+            see: 'yes, no, no'
+          }
+        ]
+      },
       videos: [{ l: 'RBAC explained', q: 'kubernetes rbac explained serviceaccount role rolebinding' }],
       docs: [{ t: 'RBAC', u: 'https://kubernetes.io/docs/reference/access-authn-authz/rbac/' }]
     },
@@ -412,10 +503,41 @@ inference_seconds_bucket{le="0.25"} 1003.0`,
         }
       ],
       lab: {
-        title: 'Instrument your API',
+        title: 'Instrument your API', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c feat/metrics`,
         steps: [
-          { min: 30, t: 'Add /metrics with a latency Histogram', c: 'pip install prometheus-client' },
-          { min: 25, t: 'Enable MicroK8s observability addon and open Grafana', c: 'microk8s enable observability' }
+          {
+            min: 30, t: 'Add /metrics with a latency Histogram', c: 'venv/bin/pip install prometheus-client',
+            how: [
+              'In app/api.py:',
+              {
+                code: `import time
+from prometheus_client import Histogram, make_asgi_app
+
+LATENCY = Histogram("predict_seconds", "Time to classify one review")
+app.mount("/metrics", make_asgi_app())
+
+# in predict():
+start = time.perf_counter()
+...
+LATENCY.observe(time.perf_counter() - start)`
+              },
+              'Add prometheus-client to requirements.txt, run the API, call /predict a few times, then `curl localhost:8000/metrics/ | grep predict_seconds`.'
+            ],
+            see: 'predict_seconds_bucket{le="0.005"} … and predict_seconds_count 3.0'
+          },
+          {
+            min: 25, t: 'Enable MicroK8s observability addon and open Grafana',
+            c: 'microk8s enable observability && kubectl -n observability get pods',
+            how: [
+              'It needs a few GB of RAM; give it 3–5 minutes.',
+              'Open Grafana: `kubectl -n observability port-forward svc/kube-prom-stack-grafana 3000:80`, then http://localhost:3000 (admin / prom-operator).'
+            ],
+            see: 'Grafana dashboards for your node and pods.'
+          }
         ]
       },
       videos: [
@@ -496,7 +618,19 @@ kubeflow-user    eda      3d`
           a: 1, e: 'Controller + CRDs + domain knowledge.'
         }
       ],
-      lab: { title: 'Explore a CRD', steps: [{ t: 'List CRDs on your cluster and describe one', c: 'kubectl get crd && kubectl explain <crd-kind>' }] },
+      lab: {
+        title: 'Explore a CRD', where: 'cluster',
+        steps: [
+          {
+            t: 'List CRDs on your cluster and describe one',
+            c: 'kubectl get crd && kubectl explain $(kubectl get crd -o name | head -1 | cut -d/ -f2 | cut -d. -f1)',
+            how: [
+              "After a5 you have the Prometheus operator's CRDs: try `kubectl explain servicemonitor.spec`.",
+              'A CRD teaches the API a new kind; an operator watches that kind and acts. Juju charms play the operator role.'
+            ]
+          }
+        ]
+      },
       videos: [{ l: 'Kubernetes operators explained', q: 'kubernetes operators explained crd' }],
       docs: [{ t: 'Operator pattern', u: 'https://kubernetes.io/docs/concepts/extend-kubernetes/operator/' }]
     }

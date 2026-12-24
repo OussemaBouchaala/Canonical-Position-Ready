@@ -114,11 +114,81 @@ line-length = 99`,
         }
       ],
       lab: {
-        title: 'Restructure one of your projects',
+        title: 'Restructure one of your projects', where: 'etl',
+        setup: `cd {etl}
+git status   # commit or stash your current changes first
+git switch -c lab/p1-packaging`,
         steps: [
-          { min: 30, t: 'Pick your clinical-trial ETL or YOLO inference code; create src/ layout + pyproject.toml', c: '' },
-          { min: 10, t: 'Add ruff for lint/format', c: 'pip install ruff && ruff check . && ruff format .' },
-          { min: 20, t: 'Add a tox.ini with lint and unit envs', c: '' }
+          {
+            min: 30,
+            t: 'Pick your clinical-trial ETL or YOLO inference code; create src/ layout + pyproject.toml',
+            c: '',
+            how: [
+              'Python cannot import files whose names start with a digit (02_harmonize_country.py), so packaging fixes a real problem here.',
+              'Create the package and move the modules in with git mv (keeps history):',
+              {
+                code: `mkdir -p src/clinical_etl tests
+touch src/clinical_etl/__init__.py
+git mv src/02_harmonize_country.py src/clinical_etl/country.py
+git mv src/03_harmonize_sponsor.py src/clinical_etl/sponsor.py
+git mv src/04_harmonize_drugs.py src/clinical_etl/drugs.py
+git mv src/05_harmonize_diseases.py src/clinical_etl/diseases.py`
+              },
+              'Then add pyproject.toml at the project root:',
+              {
+                file: 'pyproject.toml',
+                code: `[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clinical-etl"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["pandas", "pycountry"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "ruff", "mypy", "tox"]
+
+[tool.setuptools.packages.find]
+where = ["src"]`
+              },
+              'Install it in editable mode: `venv/bin/pip install -e ".[dev]"`, then check `venv/bin/python -c "import clinical_etl.country"`.',
+              'Fix the imports in tests/ (from clinical_etl.country import clean_country) and run `venv/bin/pytest`.'
+            ],
+            see: 'The import works and your tests pass again.'
+          },
+          {
+            min: 10, t: 'Add ruff for lint/format', c: 'venv/bin/ruff check . && venv/bin/ruff format .',
+            how: [
+              'Add to pyproject.toml: `[tool.ruff]` with `line-length = 110` and `[tool.ruff.lint]` with `select = ["E", "F", "I", "UP", "B"]`.',
+              '`ruff check --fix .` fixes most issues itself; fix the rest by hand.'
+            ],
+            see: 'All checks passed!'
+          },
+          {
+            min: 20, t: 'Add a tox.ini with lint and unit envs', c: '',
+            how: [
+              'Create tox.ini at the root:',
+              {
+                file: 'tox.ini',
+                code: `[tox]
+env_list = lint, unit
+
+[testenv:lint]
+deps = ruff
+commands = ruff check .
+
+[testenv:unit]
+deps = pytest
+    pytest-cov
+commands = pytest --cov=clinical_etl tests`
+              },
+              'Run `venv/bin/tox`. This is exactly the shape of tox.ini in Canonical charm repos.',
+              'Commit: `git add -A && git commit -m "Package as clinical_etl with ruff and tox"`.'
+            ],
+            see: 'lint: OK, unit: OK, congratulations :)'
+          }
         ]
       },
       videos: [{ l: 'pyproject.toml & packaging', q: 'python packaging pyproject.toml tutorial' }],
@@ -242,11 +312,21 @@ def test_load_model_counts_bytes(monkeypatch):
         }
       ],
       lab: {
-        title: 'Get to 80% coverage on one module',
+        title: 'Get to 80% coverage on one module', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate`,
+        note: 'Done already on PR #4: tests/test_text_features.py and tests/test_config.py.',
         steps: [
-          { t: 'Write 5 parametrized tests for a pure function in your project', c: '' },
-          { t: 'Mock one I/O call with monkeypatch', c: '' },
-          { t: 'Run coverage and screenshot it for your README', c: 'pytest --cov --cov-report=term-missing' }
+          {
+            t: 'Write 5 parametrized tests for a pure function in your project', c: 'cd {reviews} && venv/bin/pytest tests -q',
+            how: ['Open tests/test_text_features.py: `@pytest.mark.parametrize` runs one test per row.']
+          },
+          { t: 'Mock one I/O call with monkeypatch', c: '', how: ['tests/test_config.py replaces open() inside utils with monkeypatch.'] },
+          {
+            t: 'Run coverage and screenshot it for your README', c: 'cd {reviews} && venv/bin/pytest tests --cov=app --cov-report=term-missing',
+            how: ['Screenshot the table for your README (docs/coverage.png).']
+          }
         ]
       },
       videos: [{ l: 'pytest full tutorial', q: 'pytest tutorial fixtures parametrize mock' }],
@@ -360,10 +440,21 @@ def ready():
         }
       ],
       lab: {
-        title: 'Type-check your project',
+        title: 'Type-check your project', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate`,
+        note: 'Done already on PR #5 (branch feat/api-typing).',
         steps: [
-          { min: 20, t: 'Add type hints to 3 core functions and run mypy', c: 'pip install mypy && mypy src' },
-          { min: 15, t: 'Add /health and /ready to your inference API', c: '' }
+          {
+            min: 20, t: 'Add type hints to 3 core functions and run mypy', c: 'cd {reviews} && venv/bin/mypy',
+            how: ['mypy.ini lists the files and turns on disallow_untyped_defs.'], see: 'Success: no issues found in 4 source files'
+          },
+          {
+            min: 15, t: 'Add /health and /ready to your inference API', c: 'cd {reviews}/app && ../venv/bin/uvicorn api:app --port 8000',
+            how: ['Open http://localhost:8000/docs and try /health, /ready and /predict.'],
+            see: '/ready answers {"status":"ready"} once the model is loaded.'
+          }
         ]
       },
       videos: [{ l: 'Python type hints', q: 'python type hints mypy tutorial' }, { l: 'FastAPI course', q: 'fastapi full course' }],
@@ -445,8 +536,53 @@ e0f1a22 Add IoU metric`,
         }
       ],
       lab: {
-        title: 'Green CI badge',
-        steps: [{ min: 25, t: 'Add ci.yml to your flagship repo', c: '' }, { min: 5, t: 'Add the CI badge to README', c: '' }]
+        title: 'Green CI badge', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c ci/github-actions`,
+        steps: [
+          {
+            min: 25, t: 'Add ci.yml to your flagship repo', c: '',
+            how: [
+              'Create .github/workflows/ci.yml:',
+              {
+                file: '.github/workflows/ci.yml',
+                code: `name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: mypy
+      - run: pytest tests --cov=app --cov-report=term-missing`
+              },
+              'Push and open a PR: `git add .github && git commit -m "Add CI" && git push -u origin ci/github-actions && gh pr create --fill`.',
+              'Watch it run: `gh pr checks --watch`.'
+            ],
+            see: 'All checks have passed'
+          },
+          {
+            min: 5, t: 'Add the CI badge to README', c: '',
+            how: [
+              'Add this under the title in README.md, then push to the same branch:',
+              {
+                code: '[![CI](https://github.com/{gh}/Fake_Real_Reviews_Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/{gh}/Fake_Real_Reviews_Classifier/actions/workflows/ci.yml)'
+              },
+              'After merging, the badge on GitHub turns green.'
+            ]
+          }
+        ]
       },
       videos: [{ l: 'GitHub Actions tutorial', q: 'github actions tutorial python ci' }],
       docs: [

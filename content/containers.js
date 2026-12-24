@@ -78,15 +78,35 @@ docker run --rm python:3.12-slim python -c "import sys; print(sys.version)"`,
         }
       ],
       lab: {
-        title: 'First containers',
+        title: 'First containers', where: 'labs',
         steps: [
           {
             min: 30,
             t: 'Install Docker (in your terminal, then log out and back in so the docker group applies)',
-            c: 'curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER'
+            c: 'docker --version || (curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER)',
+            how: [
+              'Docker is already installed on your PC, so this only prints the version.',
+              'If `docker ps` says "permission denied", run `sudo usermod -aG docker $USER`, then log out and back in.'
+            ],
+            see: 'Docker version 2x.x.x'
           },
-          { t: 'Run nginx and open it', c: 'docker run -d -p 8080:80 --name web nginx && curl localhost:8080' },
-          { t: 'Look inside it', c: 'docker exec -it web bash -c "ps aux; cat /etc/os-release"' }
+          {
+            t: 'Run nginx and open it', c: 'docker run -d -p 8080:80 --name web nginx && curl localhost:8080',
+            how: [
+              "-d runs it in the background, -p 8080:80 maps your port 8080 to the container's port 80.",
+              'Also open http://localhost:8080 in the browser.'
+            ],
+            see: 'HTML with "Welcome to nginx!"'
+          },
+          {
+            t: 'Look inside it', c: 'docker exec -it web bash -c "ps aux; cat /etc/os-release"',
+            how: [
+              '-it gives you an interactive terminal: run it in your own terminal, not in a script.',
+              'Notice: nginx is PID 1 and the OS is Debian, even though your PC is Ubuntu. Same kernel, different userland.',
+              'Clean up: `docker rm -f web`.'
+            ],
+            see: 'A short process list and PRETTY_NAME="Debian GNU/Linux …"'
+          }
         ]
       },
       videos: [{ l: 'Docker in 100 seconds / crash course', q: 'docker crash course beginners' }],
@@ -200,14 +220,61 @@ CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000"]`,
         }
       ],
       lab: {
-        title: 'Containerise your YOLO/FastAPI inference API',
+        title: 'Containerise your YOLO/FastAPI inference API', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c docker/api-image`,
+        note: 'Your repo already has a Dockerfile for the Streamlit app. You add a second one for the API.',
         steps: [
-          { min: 25, t: 'Write the Dockerfile above for your service', c: '' },
-          { min: 15, t: 'Build and check image size', c: 'docker build -t cvapi:0.1.0 . && docker images cvapi' },
-          { min: 10, t: 'Run it and hit /health', c: 'docker run -p 8000:8000 cvapi:0.1.0' },
+          {
+            min: 25, t: 'Write the Dockerfile above for your service', c: '',
+            how: [
+              "Create Dockerfile.api at the project root (it follows the lesson's Dockerfile, adapted to your folders):",
+              {
+                file: 'Dockerfile.api',
+                code: `FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /srv
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY config.json .
+COPY models ./models
+COPY app ./app
+RUN useradd -m appuser
+USER appuser
+WORKDIR /srv/app
+EXPOSE 8000
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]`
+              },
+              'requirements.txt is copied before the code, so changing api.py does not reinstall every package.',
+              '.dockerignore already keeps venv, data and notebooks out of the image.'
+            ]
+          },
+          {
+            min: 15, t: 'Build and check image size',
+            c: 'cd {reviews} && docker build -f Dockerfile.api -t reviews-api:0.1.0 . && docker images reviews-api',
+            how: ['-f picks the Dockerfile, -t names and versions the image.', 'Build it twice: the second time every layer says CACHED.'],
+            see: 'reviews-api 0.1.0 with a size around 600–900 MB.'
+          },
+          {
+            min: 10, t: 'Run it and hit /health', c: 'docker run --rm -p 8000:8000 reviews-api:0.1.0',
+            how: [
+              'In a second terminal: `curl localhost:8000/health` and `curl localhost:8000/ready`.',
+              `Then: \`curl -X POST localhost:8000/predict -H "Content-Type: application/json" -d '{"text":"Fits well, good fabric."}'\``,
+              'Stop with Ctrl+C.'
+            ],
+            see: '{"status":"ok"}, {"status":"ready"} and {"label":"REAL"}'
+          },
           {
             min: 20, t: 'Push to GitHub Container Registry',
-            c: 'docker tag cvapi:0.1.0 ghcr.io/<you>/cvapi:0.1.0 && docker push ghcr.io/<you>/cvapi:0.1.0'
+            c: 'docker tag reviews-api:0.1.0 ghcr.io/{gh}/reviews-api:0.1.0 && docker push ghcr.io/{gh}/reviews-api:0.1.0',
+            how: [
+              'Log in first with a GitHub token that has write:packages: `gh auth token | docker login ghcr.io -u {gh} --password-stdin` (if that token lacks the scope, run `gh auth refresh -s write:packages`).',
+              'The package appears under your GitHub profile → Packages. Make it public there if you want MicroK8s to pull it without a secret.'
+            ],
+            see: 'Pushed layers and a digest: sha256:…'
           }
         ]
       },
@@ -285,8 +352,40 @@ docker run --rm -v notes:/data alpine cat /data/a.txt`,
         }
       ],
       lab: {
-        title: 'API + MLflow with compose',
-        steps: [{ min: 30, t: 'Write the compose file and docker compose up', c: 'docker compose up -d && docker compose ps' }]
+        title: 'API + MLflow with compose', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate`,
+        steps: [
+          {
+            min: 30, t: 'Write the compose file and docker compose up',
+            c: 'cd {reviews} && docker compose -f compose.mlflow.yml up -d && docker compose -f compose.mlflow.yml ps',
+            how: [
+              'Create compose.mlflow.yml next to Dockerfile.api:',
+              {
+                file: 'compose.mlflow.yml',
+                code: `services:
+  api:
+    image: reviews-api:0.1.0
+    ports: ["8000:8000"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on: [mlflow]
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.17.2
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlruns/mlflow.db --default-artifact-root /mlruns/artifacts
+    ports: ["5000:5000"]
+    volumes: ["mlruns:/mlruns"]
+volumes:
+  mlruns: {}`
+              },
+              'Open http://localhost:5000 (MLflow) and http://localhost:8000/docs (your API).',
+              `Prove the network: \`docker compose -f compose.mlflow.yml exec api python -c "import urllib.request; print(urllib.request.urlopen('http://mlflow:5000/health').read())"\`.`,
+              'Stop with `docker compose -f compose.mlflow.yml down` (add -v to also delete the volume).'
+            ],
+            see: `Both services "running"; the exec prints b'OK'.`
+          }
+        ]
       },
       videos: [{ l: 'Docker compose tutorial', q: 'docker compose tutorial' }],
       docs: [{ t: 'Compose docs', u: 'https://docs.docker.com/compose/' }]

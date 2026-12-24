@@ -102,12 +102,36 @@ root    8  0.0  0.0 ps aux`,
         }
       ],
       lab: {
-        title: 'Meet your Ubuntu machine',
+        title: 'Meet your Ubuntu machine', where: 'labs',
         steps: [
-          { min: 30, t: 'Check which Ubuntu, kernel and init system you run', c: 'lsb_release -a; uname -r; ps -p 1 -o comm=' },
-          { min: 20, t: 'Update the system (in your terminal: it asks for your password)', c: 'sudo apt update && sudo apt upgrade -y' },
-          { t: 'See namespaces of your shell process', c: 'ls -l /proc/$$/ns' },
-          { t: 'See the cgroup your shell lives in', c: 'cat /proc/$$/cgroup' }
+          {
+            min: 30, t: 'Check which Ubuntu, kernel and init system you run', c: 'lsb_release -a; uname -r; ps -p 1 -o comm=',
+            how: ['Open a terminal: **Ctrl+Alt+T**.', 'Run the command. `lsb_release` names your Ubuntu release, `uname -r` the Linux kernel version.'],
+            see: '"Ubuntu 24.04.x LTS" and a kernel like 6.x.0-xx-generic.'
+          },
+          {
+            min: 20, t: 'Update the system (in your terminal: it asks for your password)', c: 'sudo apt update && sudo apt upgrade -y',
+            how: [
+              'Type your password when sudo asks (nothing shows while you type: that is normal).',
+              'apt updates .deb packages; snap refresh updates snaps such as MicroK8s.',
+              'If it asks "Do you want to continue? [Y/n]", the -y already answered yes.'
+            ],
+            see: 'Lines ending with "Done", then "All snaps up to date" or a list of refreshed snaps.'
+          },
+          {
+            t: 'See namespaces of your shell process', c: 'ls -l /proc/$$/ns',
+            how: [
+              '`$$` is the PID of your current shell.',
+              'Each line is one namespace (pid, net, mnt, uts, ipc, user, cgroup). The number in brackets is its ID.',
+              'Containers get new IDs for some of these; that is the whole "isolation" trick.'
+            ],
+            see: "About 10 symlinks like net -> 'net:[4026531840]'."
+          },
+          {
+            t: 'See the cgroup your shell lives in', c: 'cat /proc/$$/cgroup',
+            how: ['This shows which cgroup limits your shell. Docker and Kubernetes put each container in its own cgroup to cap CPU and memory.'],
+            see: 'One line like 0::/user.slice/user-1000.slice/…'
+          }
         ]
       },
       videos: [
@@ -216,12 +240,34 @@ gone`,
         }
       ],
       lab: {
-        title: 'Terminal drills',
+        title: 'Terminal drills', where: 'labs',
         steps: [
-          { t: 'Create a project tree in one command', c: 'mkdir -p ~/lab/{src,tests,data} && tree ~/lab || ls -R ~/lab' },
-          { t: 'Find every "import" line in a Python project', c: 'grep -rn "^import" ~/lab --include=*.py' },
-          { t: 'Run a Python web server in background and find it', c: 'python3 -m http.server 8000 & ss -tlnp | grep 8000' },
-          { t: 'Kill it', c: 'kill %1' }
+          {
+            t: 'Create a project tree in one command', c: 'mkdir -p {dir}/demo/{src,tests,data} && (tree {dir}/demo || ls -R {dir}/demo)',
+            how: ['The `{src,tests,data}` part is brace expansion: bash turns it into three folders.', 'If `tree` is missing: `sudo apt install tree`.'],
+            see: 'demo with src, tests and data inside.'
+          },
+          {
+            t: 'Find every "import" line in a Python project', c: `grep -rn "^import\\|^from" {reviews} --include=*.py --exclude-dir=venv`,
+            how: [
+              'Search your real Fake Review project instead of an empty folder.',
+              '-r recursive, -n line numbers, --include only .py files, --exclude-dir skips the virtualenv.'
+            ],
+            see: 'file:line:import … for every import in app/ and tests/.'
+          },
+          {
+            t: 'Run a Python web server in background and find it', c: 'python3 -m http.server 8000 & ss -tlnp | grep 8000',
+            how: [
+              'The `&` runs the server in the background so you get your prompt back.',
+              '`ss -tlnp` lists listening TCP ports with the process that owns them.'
+            ],
+            see: 'A line with 0.0.0.0:8000 and users:(("python3",pid=…)).'
+          },
+          {
+            t: 'Kill it', c: 'kill %1',
+            how: ['`%1` means "job number 1" of this shell. `jobs` lists them.', 'Run `ss -tlnp | grep 8000` again: nothing should be listening now.'],
+            see: '[1]+ Terminated python3 -m http.server 8000'
+          }
         ]
       },
       videos: [{ l: 'Linux command line full course', q: 'linux command line full course freecodecamp' }],
@@ -348,12 +394,67 @@ systemctl status cvapi --no-pager | head -3`,
         }
       ],
       lab: {
-        title: 'Make your CV API a systemd service',
+        title: 'Make your CV API a systemd service', where: 'labs',
+        note: 'You make a tiny API here on purpose: this lab is about systemd, not about your app.',
         steps: [
-          { min: 15, t: 'Write a tiny FastAPI app.py with /health', c: 'pip install fastapi uvicorn' },
-          { t: 'Create /etc/systemd/system/cvapi.service (content above)', c: 'sudo nano /etc/systemd/system/cvapi.service' },
-          { t: 'Start & enable it', c: 'sudo systemctl daemon-reload && sudo systemctl enable --now cvapi' },
-          { t: 'Kill the process and watch systemd bring it back', c: 'sudo pkill -f uvicorn; sleep 2; systemctl status cvapi' }
+          {
+            min: 15, t: 'Write a tiny FastAPI app.py with /health', c: 'cd {dir} && python3 -m venv venv && venv/bin/pip install fastapi uvicorn',
+            how: [
+              'Create the venv inside the lab folder, then write app.py there:',
+              {
+                file: 'app.py',
+                code: `from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}`
+              },
+              'Test it by hand first: `venv/bin/uvicorn app:app --port 8000`, then `curl localhost:8000/health` in a second terminal. Stop it with Ctrl+C.'
+            ],
+            see: '{"status":"ok"}'
+          },
+          {
+            t: 'Create /etc/systemd/system/cvapi.service (content above)', c: 'sudo nano /etc/systemd/system/cvapi.service',
+            how: [
+              'systemd needs absolute paths, and should run it as you, not root. Paste this (change nothing):',
+              {
+                file: '/etc/systemd/system/cvapi.service',
+                code: `[Unit]
+Description=Canonical Academy lab API
+After=network.target
+
+[Service]
+User={user}
+WorkingDirectory={dir}
+ExecStart={dir}/venv/bin/uvicorn app:app --port 8000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target`
+              },
+              'In nano: paste with Ctrl+Shift+V, save with Ctrl+O then Enter, quit with Ctrl+X.'
+            ]
+          },
+          {
+            t: 'Start & enable it', c: 'sudo systemctl daemon-reload && sudo systemctl enable --now cvapi',
+            how: [
+              'daemon-reload makes systemd read the new file; enable --now starts it and starts it again at every boot.',
+              'Check: `systemctl status cvapi` and `curl localhost:8000/health`.'
+            ],
+            see: 'Active: active (running)'
+          },
+          {
+            t: 'Kill the process and watch systemd bring it back', c: 'sudo pkill -f uvicorn; sleep 2; systemctl status cvapi',
+            how: [
+              'Note the Main PID in `systemctl status cvapi`, kill uvicorn, wait 2 seconds, look again.',
+              'Logs: `journalctl -u cvapi -n 20`.',
+              'Clean up when done: `sudo systemctl disable --now cvapi && sudo rm /etc/systemd/system/cvapi.service`.'
+            ],
+            see: 'Active again, with a new Main PID: Restart=always brought it back.'
+          }
         ]
       },
       videos: [

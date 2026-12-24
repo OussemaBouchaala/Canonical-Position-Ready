@@ -80,11 +80,22 @@ mysql-k8s/0*      waiting   executing  initialising cluster`,
         { q: 'A Juju model on K8s is…', o: ['a single pod', 'a namespace', 'a CRD object', 'a worker node'], a: 1, e: 'Namespace.' }
       ],
       lab: {
-        title: 'Deploy MLflow with Juju',
+        title: 'Deploy MLflow with Juju', where: 'cluster',
         steps: [
-          { min: 40, t: 'Bootstrap Juju on MicroK8s', c: 'juju bootstrap microk8s uk8s' },
-          { min: 40, t: 'Deploy & integrate mlflow-server + mysql-k8s', c: '' },
-          { t: 'kubectl get pods -n mlflow: see what Juju created', c: '' }
+          {
+            min: 40, t: 'Bootstrap Juju on MicroK8s', c: 'sudo snap install juju --channel=3/stable && juju bootstrap microk8s uk8s',
+            how: ['Bootstrapping creates a Juju controller inside MicroK8s (a few minutes).'],
+            see: 'Bootstrap complete, controller "uk8s" is now available'
+          },
+          {
+            min: 40, t: 'Deploy & integrate mlflow-server + mysql-k8s',
+            c: 'juju add-model mlflow && juju deploy mlflow-server && juju deploy mysql-k8s --trust && juju integrate mlflow-server mysql-k8s',
+            how: ['`juju status --watch 5s` until everything is active/idle.']
+          },
+          {
+            t: 'kubectl get pods -n mlflow: see what Juju created', c: 'kubectl get pods -n mlflow',
+            how: ['A Juju model is a Kubernetes namespace. Each app has the workload pod plus the charm (operator) container in it.']
+          }
         ]
       },
       videos: [{ l: 'Juju introduction', q: 'juju charms canonical introduction' }],
@@ -194,12 +205,36 @@ tests/unit/test_charm.py::test_threshold_reaches_the_service PASSED`
         }
       ],
       lab: {
-        title: 'Charm your CV API (killer portfolio piece)',
+        title: 'Charm your CV API (killer portfolio piece)', where: 'labs',
+        setup: `cd ~/projects
+git clone https://github.com/canonical/operator.git --depth 1 # read examples/ while you work`,
+        note: 'Your charm will deploy reviews-api. Create it as a new repo next to your other projects.',
         steps: [
-          { min: 300, t: 'Follow the official zero-to-hero tutorial end to end', c: '' },
-          { min: 120, t: 'Adapt it to your own cvapi image with a threshold config option', c: '' },
-          { min: 60, t: 'Add 3 unit tests with ops.testing', c: '' },
-          { min: 30, t: 'Publish the repo and mention it in your cover letter', c: '' }
+          {
+            min: 300, t: 'Follow the official zero-to-hero tutorial end to end', c: '',
+            how: [
+              'Do the official tutorial: ops.readthedocs.io → Tutorials → "Write your first Kubernetes charm". Install charmcraft with `sudo snap install charmcraft --classic`.'
+            ]
+          },
+          {
+            min: 120, t: 'Adapt it to your own cvapi image with a threshold config option', c: '',
+            how: [
+              '`mkdir ~/projects/reviews-api-k8s && cd ~/projects/reviews-api-k8s && charmcraft init --profile kubernetes`.',
+              'In charmcraft.yaml declare a container "api" with an oci-image resource (your reviews-api image) and a config option `threshold` (float, default 0).',
+              'In src/charm.py, on pebble-ready and config-changed, set a Pebble layer that runs uvicorn with REVIEW_THRESHOLD from config.',
+              'Deploy: `charmcraft pack && juju deploy ./reviews-api-k8s_*.charm --resource api-image=reviews-api:0.2.0` then `juju config reviews-api-k8s threshold=0.4`.'
+            ]
+          },
+          {
+            min: 60, t: 'Add 3 unit tests with ops.testing', c: '',
+            how: [
+              'tests/unit/test_charm.py with ops.testing: one test that pebble-ready produces the right layer, one that config-changed updates REVIEW_THRESHOLD, one that a bad value sets BlockedStatus.'
+            ]
+          },
+          {
+            min: 30, t: 'Publish the repo and mention it in your cover letter', c: '',
+            how: ['`gh repo create reviews-api-k8s --public --source . --push`. README: what it does, juju deploy example, test command.']
+          }
         ]
       },
       videos: [{ l: 'Write a Kubernetes charm', q: 'write your first kubernetes charm ops canonical' }],
@@ -271,8 +306,16 @@ gh pr list --limit 5 --state merged`,
         }
       ],
       lab: {
-        title: 'Repo reconnaissance',
-        steps: [{ min: 45, t: 'Read 5 recent merged PRs in canonical Kubeflow repos; note 3 things you learned', c: '' }]
+        title: 'Repo reconnaissance', where: 'github',
+        steps: [
+          {
+            min: 45, t: 'Read 5 recent merged PRs in canonical Kubeflow repos; note 3 things you learned', c: '',
+            how: [
+              'Open github.com/canonical/kubeflow-dashboard-operator and github.com/canonical/mlflow-operator → Pull requests → Closed → merged.',
+              "For 5 PRs note: what changed, how it was tested, what reviewers asked. Write the 3 lessons in this lesson's Notes."
+            ]
+          }
+        ]
       },
       videos: [{ l: 'Charmed Kubeflow overview', q: 'charmed kubeflow overview canonical' }],
       docs: [

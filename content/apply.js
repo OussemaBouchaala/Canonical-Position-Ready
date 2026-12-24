@@ -51,11 +51,22 @@ EVIDENCE:
         }
       ],
       lab: {
-        title: 'Evidence pack',
+        title: 'Evidence pack', where: 'labs',
         steps: [
-          { min: 30, t: 'Gather transcripts/rankings into one folder', c: '' },
-          { min: 45, t: 'Write bullet facts for the Kubernetes essay (after finishing K8s tracks)', c: '' },
-          { min: 45, t: 'Write bullet facts for the Python/MLOps essay', c: '' }
+          {
+            min: 30, t: 'Gather transcripts/rankings into one folder', c: 'mkdir -p ~/canonical-application && cd ~/canonical-application',
+            how: ['Put transcripts, rankings, CV and certificates here as PDFs.']
+          },
+          {
+            min: 45, t: 'Write bullet facts for the Kubernetes essay (after finishing K8s tracks)', c: '',
+            how: [
+              'In ~/canonical-application/k8s-essay.md list facts with evidence: the deployments, probes, HPA and Helm chart you built (link the repos), and what broke and how you fixed it.'
+            ]
+          },
+          {
+            min: 45, t: 'Write bullet facts for the Python/MLOps essay', c: '',
+            how: ['Same in python-mlops-essay.md: tests and coverage, CI, typing, the API, MLflow runs, the charm.']
+          }
         ]
       },
       videos: [{ l: 'Canonical hiring process', q: 'canonical hiring process written interview experience' }],
@@ -114,10 +125,16 @@ Trade-off: everything is asynchronous; "apply succeeded" only means stored.`,
         }
       ],
       lab: {
-        title: 'Mock interviews',
+        title: 'Mock interviews', where: 'labs',
         steps: [
-          { min: 90, t: '3 mock interviews with the AI tutor (one per day)', c: '' },
-          { min: 20, t: 'Record yourself answering "kubectl apply" in 2 minutes', c: '' }
+          {
+            min: 90, t: '3 mock interviews with the AI tutor (one per day)', c: '',
+            how: ['Open 🤖 Kube and say "Interview me for the Canonical K8s role, one question at a time". One session per day.']
+          },
+          {
+            min: 20, t: 'Record yourself answering "kubectl apply" in 2 minutes', c: '',
+            how: ['Use your phone or `sudo apt install obs-studio`. Watch it back: did you mention the API server, etcd, the controllers and the kubelet?']
+          }
         ]
       },
       videos: [{ l: 'Kubernetes interview questions', q: 'kubernetes interview questions answers' }],

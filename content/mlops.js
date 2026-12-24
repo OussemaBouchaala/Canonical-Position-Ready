@@ -65,7 +65,19 @@ drift on new farm ──► alert → new data → pipeline re-run`,
         { q: 'Hyperparameter tuning in Kubeflow:', o: ['KServe', 'Katib', 'Feast', 'Dex'], a: 1, e: 'Katib.' },
         { q: 'Serving models in Kubeflow:', o: ['KServe', 'Katib', 'DVC', 'Argo'], a: 0, e: 'KServe.' }
       ],
-      lab: { title: 'Map your project', steps: [{ min: 20, t: 'Draw your livestock pipeline and label which tool owns each step', c: '' }] },
+      lab: {
+        title: 'Map your project', where: 'labs',
+        steps: [
+          {
+            min: 20, t: 'Draw your livestock pipeline and label which tool owns each step', c: '',
+            how: [
+              'Draw your Fake Review pipeline on paper or excalidraw.com: data (CSV) → cleaning/features → training (notebook) → model file → API → monitoring.',
+              'Label each box with the tool that would own it in production: DVC (data), MLflow (runs + registry), Kubeflow Pipelines (training), KServe or your charmed API (serving), Prometheus/Grafana (monitoring).',
+              "Save it as {dir}/pipeline.png; you reuse it in m3's README."
+            ]
+          }
+        ]
+      },
       videos: [{ l: 'MLOps explained', q: 'mlops explained lifecycle' }],
       docs: [{ t: 'Canonical MLOps', u: 'https://canonical.com/mlops' }]
     },
@@ -142,11 +154,71 @@ with mlflow.start_run(run_name="p2-head-1280"):
         }
       ],
       lab: {
-        title: 'Track a real YOLO run',
+        title: 'Track a real YOLO run', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c mlops/mlflow`,
         steps: [
-          { min: 20, t: 'Run MLflow locally (compose from the containers track)', c: '' },
-          { min: 25, t: 'Log params/metrics/weights of one training', c: '' },
-          { t: 'Compare 2 runs in the UI (P2 head vs not)', c: '' }
+          {
+            min: 20, t: 'Run MLflow locally (compose from the containers track)',
+            c: 'cd {reviews} && docker compose -f compose.mlflow.yml up -d mlflow',
+            how: ['That is the compose file from c3. Open http://localhost:5000.']
+          },
+          {
+            min: 25, t: 'Log params/metrics/weights of one training', c: '',
+            how: [
+              "Turn the notebook's training cell into train.py at the project root and log to MLflow:",
+              {
+                file: 'train.py',
+                code: `import sys
+
+import mlflow
+import mlflow.sklearn
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics import f1_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
+from sklearn.svm import LinearSVC
+
+sys.path.insert(0, "app")
+from text_features import behavior_features, clean_texts, to_frame  # noqa: E402
+
+
+def build_pipeline(C):  # same as notebooks/pipeline.ipynb
+    features = ColumnTransformer([
+        ("words", Pipeline([("clean", FunctionTransformer(clean_texts)), ("tfidf", TfidfVectorizer(max_features=5000, ngram_range=(1, 2)))]), "text"),
+        ("style", Pipeline([("extract", FunctionTransformer(behavior_features)), ("scale", StandardScaler())]), "text"),
+    ])
+    return Pipeline([("frame", FunctionTransformer(to_frame)), ("features", features), ("svm", LinearSVC(C=C))])
+
+
+C = float(sys.argv[1]) if len(sys.argv) > 1 else 0.1
+mlflow.set_tracking_uri("http://localhost:5000")
+mlflow.set_experiment("fake-reviews")
+df = pd.read_csv("data/fake reviews dataset.csv")
+X, y = df["text_"].astype(str), (df["label"] == "OR").astype(int)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+with mlflow.start_run():
+    pipe = build_pipeline(C).fit(X_tr, y_tr)
+    mlflow.log_param("C", C)
+    mlflow.log_metric("f1", f1_score(y_te, pipe.predict(X_te)))
+    mlflow.sklearn.log_model(pipe, "model")`
+              },
+              '`venv/bin/pip install mlflow`, then `venv/bin/python train.py 0.1`.'
+            ],
+            see: 'A run in the fake-reviews experiment with C and f1.'
+          },
+          {
+            t: 'Compare 2 runs in the UI (P2 head vs not)', c: 'venv/bin/python train.py 0.01 && venv/bin/python train.py 1',
+            how: [
+              'In the MLflow UI select the runs → Compare. Which C wins on F1?',
+              'Register the best one: open the run → model → Register model as "fake-reviews".'
+            ]
+          }
         ]
       },
       videos: [{ l: 'MLflow tutorial', q: 'mlflow tutorial tracking model registry' }],
@@ -254,15 +326,35 @@ def tiny(n: int = 5):
         }
       ],
       lab: {
-        title: 'Flagship project: your pipeline',
+        title: 'Flagship project: your pipeline', where: 'reviews',
+        note: 'Charmed Kubeflow wants about 16 GB of RAM and your PC has 16 GB. Close other apps first, or do this step on a cloud VM (8 vCPU, 32 GB).',
         steps: [
           {
             min: 180, t: 'Deploy Charmed Kubeflow on MicroK8s (needs ~16GB RAM; else use a cloud VM)',
-            c: 'see documentation.ubuntu.com/charmed-kubeflow → Get started'
+            c: 'see documentation.ubuntu.com/charmed-kubeflow → Get started',
+            how: [
+              'Follow documentation.ubuntu.com/charmed-kubeflow → Get started; it uses Juju on MicroK8s.',
+              'Before deploying: `microk8s enable dns hostpath-storage metallb:10.64.140.43-10.64.140.49`.',
+              'Watch progress with `juju status --watch 5s` (it takes 20–40 minutes).'
+            ]
           },
-          { min: 90, t: 'Write prepare → train → evaluate components', c: '' },
-          { min: 30, t: 'Log to MLflow from the train step', c: '' },
-          { min: 45, t: 'Publish repo with diagram + README: this is your CV line', c: '' }
+          {
+            min: 90, t: 'Write prepare → train → evaluate components', c: '',
+            how: [
+              'Create pipelines/review_pipeline.py with the KFP v2 SDK (`pip install kfp`): three @dsl.component functions (prepare: split the CSV; train: fit the Pipeline with C as input; evaluate: compute F1) chained in a @dsl.pipeline.',
+              'Compile: `python pipelines/review_pipeline.py` writes pipeline.yaml; upload it in the Kubeflow UI → Pipelines.'
+            ]
+          },
+          {
+            min: 30, t: 'Log to MLflow from the train step', c: '',
+            how: [
+              'Inside train: `mlflow.set_tracking_uri("http://mlflow-server.kubeflow.svc.cluster.local:5000")` and log as in m2. Charmed MLflow integrates with Kubeflow through Juju.'
+            ]
+          },
+          {
+            min: 45, t: 'Publish repo with diagram + README: this is your CV line', c: '',
+            how: ['README: the diagram from m1, how to run the pipeline, a screenshot of the run graph and of MLflow.']
+          }
         ]
       },
       videos: [
@@ -342,7 +434,34 @@ Data and pipelines are up to date.`
           a: 1, e: 'Data/artifacts to remote.'
         }
       ],
-      lab: { title: 'DVC + MinIO on K8s', steps: [{ min: 60, t: 'Deploy MinIO on MicroK8s and use it as DVC remote', c: 'microk8s enable minio' }] },
+      lab: {
+        title: 'DVC + MinIO on K8s', where: 'reviews',
+        setup: `cd {reviews}
+git switch main && git pull
+source venv/bin/activate
+git switch -c mlops/dvc`,
+        steps: [
+          {
+            min: 60, t: 'Deploy MinIO on MicroK8s and use it as DVC remote', c: 'microk8s enable minio && venv/bin/pip install "dvc[s3]"',
+            how: [
+              'Get the MinIO credentials: `kubectl -n minio-operator get secret -o name` then read the access/secret keys; port-forward the API: `kubectl -n minio-operator port-forward svc/minio 9000:80`.',
+              'Create a bucket "dvc" in the MinIO console, then:',
+              {
+                code: `dvc init
+dvc remote add -d minio s3://dvc
+dvc remote modify minio endpointurl http://localhost:9000
+dvc remote modify --local minio access_key_id <access-key>
+dvc remote modify --local minio secret_access_key <secret-key>
+dvc add "data/fake reviews dataset.csv"
+git add data/.gitignore "data/fake reviews dataset.csv.dvc" .dvc && git commit -m "Track dataset with DVC"
+dvc push`
+              },
+              '--local keeps the keys out of git.'
+            ],
+            see: 'N files pushed'
+          }
+        ]
+      },
       videos: [
         { l: 'DVC tutorial', q: 'dvc data version control tutorial' },
         { l: 'Feast feature store intro', q: 'feast feature store tutorial' },

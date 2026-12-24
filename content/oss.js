@@ -80,11 +80,28 @@ Closes #412`,
         }
       ],
       lab: {
-        title: '3 PRs',
+        title: '3 PRs', where: 'github',
         steps: [
-          { min: 60, t: 'PR #1 (docs/typo)', c: '' },
-          { min: 150, t: 'PR #2 (test or small bug)', c: '' },
-          { min: 240, t: 'PR #3 (a Canonical charm repo)', c: '' }
+          {
+            min: 60, t: 'PR #1 (docs/typo)', c: '',
+            how: [
+              'Find a typo or unclear sentence in a docs page you used (Kubeflow, MLflow, MicroK8s docs all link "Edit on GitHub").',
+              'Fork, `git switch -c docs/fix-typo`, fix, commit with a clear message, push, open the PR. Follow CONTRIBUTING.md (Canonical repos need the CLA signed).'
+            ]
+          },
+          {
+            min: 150, t: 'PR #2 (test or small bug)', c: '',
+            how: [
+              'Look for issues labelled "good first issue" in a Python project you used in these labs (charmcraft, ops, mlflow).',
+              'Reproduce it, write the failing test first, then the fix.'
+            ]
+          },
+          {
+            min: 240, t: 'PR #3 (a Canonical charm repo)', c: '',
+            how: [
+              'Pick a Canonical charm repo (mlflow-operator, kubeflow-*); run its `tox -e unit` locally first; then take a small issue or improve a test.'
+            ]
+          }
         ]
       },
       videos: [{ l: 'First open source contribution', q: 'how to make your first open source contribution github pull request' }],

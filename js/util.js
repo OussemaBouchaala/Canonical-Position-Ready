@@ -9,16 +9,25 @@ export const raw = s => new Html(s ?? '');
 const show = v => v instanceof Html ? v : Array.isArray(v) ? v.map(show).join('') : v == null || v === false ? '' : esc(v);
 export const html = (text, ...values) => raw(text.reduce((out, t, i) => out + show(values[i - 1]) + t));
 
-// <button data-click="go l1 3"> calls actions.go('l1', '3', button). data-input, data-change and data-submit work the same way.
+// <button data-click="go l1 3"> calls actions.go('l1', '3', button, event). data-input, -change, -submit and -keydown work the same way.
+// After an action the page is drawn again (not after typing), and once more when an async action is done.
+// An action can throw an Error with a message for the user.
 export const actions = {};
-export function listen() {
-  for (const type of ['click', 'input', 'change', 'submit']) {
-    document.addEventListener(type, e => {
+let draw = () => {};
+export const render = () => draw();
+export function listen(drawPage, showError) {
+  draw = drawPage;
+  for (const type of ['click', 'input', 'change', 'submit', 'keydown']) {
+    document.addEventListener(type, async e => {
       const el = e.target.closest?.(`[data-${type}]`);
       if (!el || el.getAttribute('aria-disabled') === 'true') return;
       if (type === 'click' || type === 'submit') e.preventDefault();
       const [name, ...args] = el.dataset[type].split(' ');
-      actions[name](...args, el);
+      try {
+        const result = actions[name](...args, el, e);
+        if (type !== 'input' && type !== 'keydown') draw();
+        if (result instanceof Promise) { await result; draw(); }
+      } catch (err) { showError(err.message); draw(); }
     });
   }
 }
