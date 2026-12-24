@@ -6,3 +6,4 @@ backups/
 activity_log.csv
 videos_cache.json
 _originals-*/
+__pycache__/
