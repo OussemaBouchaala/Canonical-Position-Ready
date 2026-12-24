@@ -1,40 +1,63 @@
 # Canonical Academy
 
-Personal learning platform for the Canonical role **Python and Kubernetes Software Engineer – Data, Workflows, AI/ML & Analytics**.
+A study app for one goal: the Canonical role **Python and Kubernetes Software Engineer, Data, Workflows, AI/ML & Analytics** (and the general Python Engineer role). It runs on your own computer and keeps everything there.
 
 ## Start
-On Ubuntu (or any Linux), run `./start.sh` from this folder (needs Python 3, already on Ubuntu). It opens http://localhost:8768.
-On Windows, double-click **`start.bat`** instead.
 
-Labs assume you work on a native Ubuntu machine (24.04 recommended): Docker, MicroK8s, Juju and snaps install directly, no WSL or VM needed.
+On Ubuntu or any other Linux, run `./start.sh` from this folder. On Windows, double-click `start.bat`. It needs Python 3 and nothing else, and it opens http://localhost:8768.
 
-Your data stays on your PC, in this folder:
-- `progress.json`: all progress (XP, lessons, quizzes, labs, missions, flashcards, badges)
-- `backups/progress-YYYY-MM-DD.json`: one backup per day, kept 21 days
-- `activity_log.csv`: XP history (open it in LibreOffice Calc)
-- `config.json`: AI tutor provider, keys and models (only the local server reads it; it is never served to the browser)
+The labs assume Ubuntu 24.04 with Docker, MicroK8s, Juju and snaps installed directly.
 
-The plan start date is set in Settings; the roadmap shows dates for each week and whether you are ahead or behind.
-Opening `index.html` directly still works, but then progress lives only in the browser and the AI tutor is off.
+## What you do in it
 
-Progress from this browser and `progress.json` are merged, so nothing you completed is lost. **Reset progress** saves a copy in `backups/` first.
+- **Today** shows the next thing to do, your week and your job match.
+- **Path** has 10 tracks, 38 lessons and a boss battle per track, laid out on your study days. At one hour a day, six days a week, it takes about 23 weeks (19 without the Python Engineer track).
+- **A lesson** has short steps with diagrams and quick checks, videos and official docs, a quiz, a YAML puzzle, a simulator mission and a lab. Your place, answers and notes are saved.
+- **Simulator** is a pretend three-node MicroK8s cluster in the page. Type real `kubectl` commands, watch pods start, crash and heal, and solve the missions.
+- **Review** brings flashcards back just before you forget them.
+- **Kube** is the AI tutor: it explains, quizzes you and grades your answers. It will not write your application answers, CV or cover letter.
 
-## What's inside
-- **Roadmap**: 10 tracks, 38 lessons, a boss battle per track, planned day by day from your time budget (Settings → Learning: time per day and study days per week). Labs count their real time (deploying Kubeflow ~3 h, the charm tutorial ~5 h) and 10 minutes a day go to flashcards; at 1 hour a day, 6 days a week, it takes about 23 weeks (19 without the Python Engineer track)
-- **Two roles**: the main target, Python and Kubernetes Software Engineer – Data, Workflows, AI/ML & Analytics, plus the general Python Engineer role. The extra 🛠️ Python Engineer track covers design, performance, concurrency, gRPC, Ubuntu packaging and Go; Job match shows your fit for both
-- **Lessons**: concept + analogy + diagram, videos & official docs, quiz, YAML puzzles, real-machine labs
-- **Step-by-step Learn tab**: each lesson is split into short steps (big picture, concepts with diagrams, real examples to copy and run, "predict the output", quick checks, common mistakes, key takeaways, explain it back). Continue unlocks after you answer; ← → keys move between steps; 🤖 Ask Kube on any step. Prefer one long page? Switch in Settings.
-- **Videos play inside the lesson** (Watch & read tab): the app searches YouTube for each topic and only shows videos that allow embedding. Pick another from the thumbnails, or paste your own link. Results are cached in `videos_cache.json`.
-- **K8s Simulator**: 3-node fake MicroK8s cluster; real kubectl syntax; live view of pods dying/healing; missions
-- **Run labs from the app** (Ubuntu/Linux, off by default): Settings → Labs → "Run lab commands from the app" adds ▶ Run to lab steps and examples plus a small terminal under each lab. Commands run as you in `~/canonical-labs/<lesson>`, stream their output into the page, can be stopped, and stop on their own after 30 minutes. Steps that need `sudo` or a keyboard are marked "run this one in your terminal". Labs that work in one of your own projects (pytest, typing, CI, Dockerfile, compose, metrics…) start with a **Before you start** checklist: pick the project folder (the app lists the git and Python projects it finds in your home folder), put it on a `lab-<lesson>` branch, create and install its `.venv`, and add what the lab needs (tests folder, Dockerfile, GitHub remote). Each item is checked from the folder's files, and from then on ▶ Run and the lab terminal run inside that project with its `.venv` active
-- **Flashcards**: spaced repetition (Leitner)
-- **Job match**: requirement-by-requirement progress
-- **XP, levels, streaks, badges, daily goal**
-- **Profile** (click your name): level, daily goal ring, accuracy, activity heatmap, daily XP chart, per-track progress, recent lessons, your saved notes
-- **Settings**: name, avatar, daily goal, theme (dark/light/system), accent colour, text size, confetti, lesson mode, plan start date, AI tutor, export/import, reset
-- **AI tutor "Kube"** (🤖 bottom right): click ⚙️ to pick a provider, paste its key, choose a model (**Load models** lists what your key can use) and **Test** it.
-  - Free: Google Gemini (key from https://aistudio.google.com/apikey), Groq (https://console.groq.com/keys), OpenRouter `:free` models (https://openrouter.ai/keys), Ollama on your PC (no key).
-  - Paid: Anthropic Claude (https://console.anthropic.com/settings/keys).
-  - Keys are saved in `config.json` and sent only to the provider you chose.
+Shortcuts: `Ctrl K` searches, `←` and `→` move between the steps of a lesson, `Space` shows a flashcard's answer and `1`, `2`, `3` rate it.
 
-The tutor will not write your Canonical application answers: their form disqualifies AI-generated content.
+## The tutor
+
+Choose a provider in Settings, paste its key, load the models and test it. Free: Google Gemini, Groq, OpenRouter (`:free` models), and Ollama on your own computer, which needs no key. Paid: Anthropic Claude. The key is saved in `config.json` and sent only to the provider you chose.
+
+## Running labs from the page
+
+This is off until you turn it on in Settings, and works on Linux and macOS only. Lab steps then get a Run button and each lab gets a small terminal.
+
+- Commands run as you, in `~/canonical-labs/<lesson>`. You can stop them, and they stop by themselves after 30 minutes.
+- Steps that need `sudo` or a keyboard stay in your own terminal.
+- Labs on your own projects ask for the project folder first, then help you set up its branch, `.venv` and files.
+- Only this page on this computer can start a command: the server listens on localhost, checks where each request comes from and asks for a token.
+
+## Your data
+
+These files stay in this folder and are never committed:
+
+| File | What it holds |
+| --- | --- |
+| `progress.json` | Everything you finished, answered and wrote |
+| `backups/` | One copy of it per day, for 21 days, and one before every reset or import |
+| `activity_log.csv` | Your XP history, for a spreadsheet |
+| `config.json` | The tutor's provider, key and model |
+| `videos_cache.json` | Video search results |
+
+The browser keeps a second copy, so nothing is lost while the server is off. The two are merged when it is back.
+
+## The code
+
+No build step and no packages to install.
+
+| Path | What it holds |
+| --- | --- |
+| `server.py` | The local server: files, progress, tutor, videos, labs |
+| `js/` | The app: `app.js` starts it, and there is one file per page |
+| `js/state.js`, `js/plan.js` | Saved progress, and the study plan |
+| `js/cluster.js` | The simulated cluster and its `kubectl` |
+| `content/` | The lessons, one file per track, plus the diagrams, flashcards, missions and badges |
+| `css/style.css` | The design, light and dark |
+| `tests/` | `npm test` (Node 20+ and Python 3) |
+
+To add a question, put it at the **end** of a lesson's `quiz`: saved answers are kept by position. The tests check ids, answers, YAML and HTML.

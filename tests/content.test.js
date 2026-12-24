@@ -8,7 +8,13 @@ import { JOBS, BADGES } from '../content/goals.js';
 import { MISSIONS } from '../content/missions.js';
 import { loadAll } from '../vendor/js-yaml.js';
 
-const questions = [...LESSONS.flatMap(l => [...l.quiz.map(q => [`quiz of ${l.id}`, q]), ...l.steps.filter(s => s.t === 'check').map(q => [`check in ${l.id}`, q])]), ...TRACKS.flatMap(t => t.boss.map(q => [`boss ${t.id}`, q]))];
+const questions = [
+  ...LESSONS.flatMap(l => [
+    ...l.quiz.map(q => [`quiz of ${l.id}`, q]),
+    ...l.steps.filter(s => s.t === 'check').map(q => [`check in ${l.id}`, q])
+  ]),
+  ...TRACKS.flatMap(t => t.boss.map(q => [`boss ${t.id}`, q]))
+];
 
 test('ids are unique and every lesson is complete', () => {
   assert.equal(new Set(LESSONS.map(l => l.id)).size, LESSONS.length);
@@ -53,13 +59,16 @@ test('HTML in the lessons is well formed', () => {
     for (const [, close, tag, self] of html.matchAll(/<(\/?)([a-z][\w-]*)[^>]*?(\/?)>/gi)) {
       assert.match(tag, KNOWN, `${where}: write &lt;${tag}&gt;`);
       if (self || VOID.test(tag)) continue;
-      if (close) assert.equal(open.pop(), tag, `${where}: </${tag}>`); else open.push(tag);
+      if (close) assert.equal(open.pop(), tag, `${where}: </${tag}>`);
+      else open.push(tag);
     }
     assert.deepEqual(open, [], where);
   };
   for (const l of LESSONS) {
     check(l.id, l.body);
-    for (const s of l.steps) for (const x of [s.html, s.note, s.q, s.a?.toString(), s.e, ...(s.o || []), ...(s.items || []).flat()]) if (x) check(`${l.id} ${s.h || s.t}`, x);
+    for (const s of l.steps)
+      for (const x of [s.html, s.note, s.q, s.a?.toString(), s.e, ...(s.o || []), ...(s.items || []).flat()])
+        if (x) check(`${l.id} ${s.h || s.t}`, x);
   }
   for (const [where, q] of questions) for (const x of [q.q, q.e, ...q.o]) check(where, x);
   for (const [front, back] of CARDS) check('card', front + back);

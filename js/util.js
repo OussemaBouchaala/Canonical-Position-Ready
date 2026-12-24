@@ -6,7 +6,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ENTITIES[c]);
 // html`<b>${name}</b>` escapes every value. Nested html`` results pass through, and so does raw(): text written in content/.
 class Html extends String {}
 export const raw = s => new Html(s ?? '');
-const show = v => v instanceof Html ? v : Array.isArray(v) ? v.map(show).join('') : v == null || v === false ? '' : esc(v);
+const show = v => (v instanceof Html ? v : Array.isArray(v) ? v.map(show).join('') : v == null || v === false ? '' : esc(v));
 export const html = (text, ...values) => raw(text.reduce((out, t, i) => out + show(values[i - 1]) + t));
 
 // <button data-click="go l1 3"> calls actions.go('l1', '3', button, event). data-input, -change, -submit and -keydown work the same way.
@@ -26,8 +26,14 @@ export function listen(drawPage, showError) {
       try {
         const result = actions[name](...args, el, e);
         if (type !== 'input' && type !== 'keydown') draw();
-        if (result instanceof Promise) { await result; draw(); }
-      } catch (err) { showError(err.message); draw(); }
+        if (result instanceof Promise) {
+          await result;
+          draw();
+        }
+      } catch (err) {
+        showError(err.message);
+        draw();
+      }
     });
   }
 }
@@ -36,11 +42,17 @@ export function listen(drawPage, showError) {
 // data-key: a different key means different content, so the element is replaced (and its entry animation runs).
 export function morph(old, next) {
   if (old.nodeName !== next.nodeName || old.dataset?.key !== next.dataset?.key) return old.replaceWith(next);
-  if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return; }
+  if (old.nodeType !== 1) {
+    if (old.data !== next.data) old.data = next.data;
+    return;
+  }
   for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
-  for (const { name } of [...old.attributes]) if (!next.hasAttribute(name) && !(name === 'open' && old.nodeName === 'DETAILS')) old.removeAttribute(name);
-  const { value, checked } = next, before = [...old.childNodes], after = [...next.childNodes]; // read first: children move from next to old
-  after.forEach((n, i) => before[i] ? morph(before[i], n) : old.append(n));
+  for (const { name } of [...old.attributes])
+    if (!next.hasAttribute(name) && !(name === 'open' && old.nodeName === 'DETAILS')) old.removeAttribute(name);
+  const { value, checked } = next,
+    before = [...old.childNodes],
+    after = [...next.childNodes]; // read first: children move from next to old
+  after.forEach((n, i) => (before[i] ? morph(before[i], n) : old.append(n)));
   before.slice(after.length).forEach(n => n.remove());
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(old.nodeName) && old !== document.activeElement) {
     if (old.type !== 'file' && old.value !== value) old.value = value;
@@ -55,19 +67,30 @@ export function fill(el, content) {
 
 export function shuffle(list) {
   const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
   return a;
 }
 
 // Dates are kept as local days ("2026-12-24"), so studying after midnight counts for the right day.
 const two = n => String(n).padStart(2, '0');
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-export const fmtDate = (d, year) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) });
+export const addDays = (d, n) => {
+  const x = new Date(d);
+  x.setDate(x.getDate() + n);
+  return x;
+};
+export const fmtDate = (d, year) =>
+  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) });
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 async function send(path, body, headers) {
-  const res = await fetch('/api/' + path, body && { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const res = await fetch(
+    '/api/' + path,
+    body && { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }
+  );
   if (res.ok) return res;
   const data = await res.json().catch(() => ({}));
   throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { status: res.status, data });

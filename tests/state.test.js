@@ -2,8 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const disk = {}, server = { rev: 3, state: {} };
-globalThis.localStorage = { getItem: k => disk[k] ?? null, setItem: (k, v) => { disk[k] = v; } };
+const disk = {},
+  server = { rev: 3, state: {} };
+globalThis.localStorage = {
+  getItem: k => disk[k] ?? null,
+  setItem: (k, v) => {
+    disk[k] = v;
+  }
+};
 globalThis.document = { addEventListener() {} };
 globalThis.fetch = async (url, options) => {
   if (!options) return Response.json(structuredClone(server));
@@ -20,8 +26,21 @@ const saved = () => new Promise(done => setTimeout(done, 500));
 
 // What the first version of the app wrote
 const OLD = {
-  xp: 1130, done: { l1: 1, l2: 2 }, labs: { l1: { 0: true, 1: false } }, flash: { 3: { box: 2, t: 5, due: 9 } }, checks: { 'l1:8': 1 }, qans: { q_l1: { 0: 1 } }, missions: { first: 1 }, bosses: { linux: 1 },
-  notes: { l1: 'A process.' }, start: '2026-10-26', theme: 'dark', profile: { name: 'Ada' }, prefs: { minutes: 90, projects: { gh: 'ada' } }, days: ['2026-10-26'], somethingUnknown: { keep: 'me' }
+  xp: 1130,
+  done: { l1: 1, l2: 2 },
+  labs: { l1: { 0: true, 1: false } },
+  flash: { 3: { box: 2, t: 5, due: 9 } },
+  checks: { 'l1:8': 1 },
+  qans: { q_l1: { 0: 1 } },
+  missions: { first: 1 },
+  bosses: { linux: 1 },
+  notes: { l1: 'A process.' },
+  start: '2026-10-26',
+  theme: 'dark',
+  profile: { name: 'Ada' },
+  prefs: { minutes: 90, projects: { gh: 'ada' } },
+  days: ['2026-10-26'],
+  somethingUnknown: { keep: 'me' }
 };
 
 test('an old progress file loads, keeps every value and is saved back with nothing lost', async () => {
@@ -30,7 +49,8 @@ test('an old progress file loads, keeps every value and is saved back with nothi
   await S.load();
   S.gain(10, 'test');
   await saved();
-  for (const k of ['done', 'labs', 'flash', 'checks', 'qans', 'missions', 'bosses', 'notes', 'start', 'theme', 'somethingUnknown']) assert.deepEqual(server.state[k], OLD[k], k);
+  for (const k of ['done', 'labs', 'flash', 'checks', 'qans', 'missions', 'bosses', 'notes', 'start', 'theme', 'somethingUnknown'])
+    assert.deepEqual(server.state[k], OLD[k], k);
   assert.equal(server.state.xp, 1140);
   assert.equal(server.state.profile.name, 'Ada');
   assert.deepEqual([server.state.prefs.minutes, server.state.prefs.projects.gh, server.state.prefs.goal], [90, 'ada', 60]);
@@ -48,10 +68,31 @@ test('when another tab saved first, both changes survive', async () => {
 });
 
 test('merge keeps the most progress, the latest choice, and honours a reset', () => {
-  const a = { xp: 5, done: { a: 1 }, flash: { 1: { box: 3, t: 20 } }, step: { l1: { i: 1, max: 4 } }, labs: { l1: { 0: true } }, days: ['2026-01-02'], theme: 'dark', at: { theme: 9 } };
-  const b = { xp: 9, done: { b: 1 }, flash: { 1: { box: 1, t: 10 } }, step: { l1: { i: 3, max: 3 } }, labs: { l1: { 0: false, 1: true } }, days: ['2026-01-01'], theme: 'light', at: { theme: 4 } };
+  const a = {
+    xp: 5,
+    done: { a: 1 },
+    flash: { 1: { box: 3, t: 20 } },
+    step: { l1: { i: 1, max: 4 } },
+    labs: { l1: { 0: true } },
+    days: ['2026-01-02'],
+    theme: 'dark',
+    at: { theme: 9 }
+  };
+  const b = {
+    xp: 9,
+    done: { b: 1 },
+    flash: { 1: { box: 1, t: 10 } },
+    step: { l1: { i: 3, max: 3 } },
+    labs: { l1: { 0: false, 1: true } },
+    days: ['2026-01-01'],
+    theme: 'light',
+    at: { theme: 4 }
+  };
   const m = S.merge(a, b);
-  assert.deepEqual([m.xp, m.done, m.flash[1].box, m.step.l1, m.labs.l1, m.days, m.theme], [9, { a: 1, b: 1 }, 3, { i: 1, max: 4 }, { 0: true, 1: true }, ['2026-01-01', '2026-01-02'], 'dark']);
+  assert.deepEqual(
+    [m.xp, m.done, m.flash[1].box, m.step.l1, m.labs.l1, m.days, m.theme],
+    [9, { a: 1, b: 1 }, 3, { i: 1, max: 4 }, { 0: true, 1: true }, ['2026-01-01', '2026-01-02'], 'dark']
+  );
   assert.equal(S.merge(a, { xp: 0, epoch: 1 }).xp, 0, 'a reset is not undone by an older copy');
 });
 

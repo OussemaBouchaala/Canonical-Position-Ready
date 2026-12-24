@@ -10,9 +10,46 @@ import { tutorSummary } from './tutor.js';
 const AVATARS = ['🧑‍💻', '👨‍🎓', '👩‍🎓', '🦊', '🐧', '🐍', '🚀', '🧠', '🦉', '🐼', '⚡', '🟠'];
 const ACCENTS = ['orange', 'blue', 'green', 'purple', 'pink'];
 const LISTS = {
-  theme: [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']], size: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], motion: [[1, 'On'], [0, 'Off']],
-  lessonMode: [['steps', 'Step by step'], ['page', 'One page']], minutes: [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h']],
-  studyDays: [[5, '5'], [6, '6'], [7, '7']], pyeng: [[1, 'In my plan'], [0, 'Skip it']], goal: [[30, '30 XP'], [60, '60 XP'], [100, '100 XP'], [150, '150 XP']]
+  theme: [
+    ['auto', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark']
+  ],
+  size: [
+    ['s', 'Small'],
+    ['m', 'Medium'],
+    ['l', 'Large']
+  ],
+  motion: [
+    [1, 'On'],
+    [0, 'Off']
+  ],
+  lessonMode: [
+    ['steps', 'Step by step'],
+    ['page', 'One page']
+  ],
+  minutes: [
+    [30, '30 min'],
+    [45, '45 min'],
+    [60, '1 h'],
+    [90, '1 h 30'],
+    [120, '2 h']
+  ],
+  studyDays: [
+    [5, '5'],
+    [6, '6'],
+    [7, '7']
+  ],
+  pyeng: [
+    [1, 'In my plan'],
+    [0, 'Skip it']
+  ],
+  goal: [
+    [30, '30 XP'],
+    [60, '60 XP'],
+    [100, '100 XP'],
+    [150, '150 XP']
+  ]
 };
 const SWITCHES = ['motion', 'pyeng'];
 
@@ -20,13 +57,27 @@ actions.pref = (key, value) => set('prefs', { [key]: SWITCHES.includes(key) ? va
 actions.theme = value => set('theme', value);
 actions.profile = (key, el) => set('profile', { [key]: el.value.trim() || (key === 'name' ? 'Learner' : '') });
 actions.avatar = i => set('profile', { avatar: AVATARS[i] });
-actions.start = el => { if (el.value) set('start', el.value); };
+actions.start = el => {
+  if (el.value) set('start', el.value);
+};
 actions.github = el => set('prefs', { projects: { ...st.prefs.projects, gh: el.value.trim() } });
 actions.projectPath = (id, el) => setProject(id, el.value.trim());
-actions.allowRun = async box => { await allowRun(box.checked); toast(machine.allowRun ? 'Labs now have a Run button' : 'Labs only show the commands'); };
-actions.restartSteps = async () => { if (await ask('Start all lessons again from step 1? Your XP and completed lessons stay.', 'Start again')) { st.step = {}; save(); toast('Lessons start from step 1'); } };
+actions.allowRun = async box => {
+  await allowRun(box.checked);
+  toast(machine.allowRun ? 'Labs now have a Run button' : 'Labs only show the commands');
+};
+actions.restartSteps = async () => {
+  if (await ask('Start all lessons again from step 1? Your XP and completed lessons stay.', 'Start again')) {
+    st.step = {};
+    save();
+    toast('Lessons start from step 1');
+  }
+};
 actions.export = () => {
-  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(st, null, 1)], { type: 'application/json' })), download: `canonical-academy-${dayKey()}.json` });
+  const link = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([JSON.stringify(st, null, 1)], { type: 'application/json' })),
+    download: `canonical-academy-${dayKey()}.json`
+  });
   link.click();
   URL.revokeObjectURL(link.href);
 };
@@ -34,24 +85,34 @@ actions.import = async input => {
   const file = input.files[0];
   input.value = '';
   let data;
-  try { data = JSON.parse(await file.text()); } catch { throw new Error('This is not a progress file.'); }
-  if (await ask('Replace your current progress with this file?', 'Replace')) { importState(data); toast('Progress imported'); }
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw new Error('This is not a progress file.');
+  }
+  if (await ask('Replace your current progress with this file?', 'Replace')) {
+    importState(data);
+    toast('Progress imported');
+  }
 };
 actions.reset = async () => {
-  if (!await ask('Delete all your progress? A copy goes to the backups folder first.', 'Delete')) return;
+  if (!(await ask('Delete all your progress? A copy goes to the backups folder first.', 'Delete'))) return;
   await api('reset', {});
   localStorage.removeItem('ca_state_v1');
   location.reload();
 };
 
 const row = (label, control, hint) => html`<div class="setting"><div>${label}${hint && html`<small>${hint}</small>`}</div>${control}</div>`;
-const pref = (key, label, hint) => row(label, choice(`pref ${key}`, LISTS[key], SWITCHES.includes(key) ? +(st.prefs[key] !== false) : st.prefs[key]), hint);
+const pref = (key, label, hint) =>
+  row(label, choice(`pref ${key}`, LISTS[key], SWITCHES.includes(key) ? +(st.prefs[key] !== false) : st.prefs[key]), hint);
 const field = (action, value, label, more = '') => html`<input data-change="${action}" value="${value}" aria-label="${label}" ${more}>`;
 
 export const settings = {
   nav: 'settings',
   title: () => 'Settings',
-  enter: id => { if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView()); },
+  enter: id => {
+    if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView());
+  },
   view() {
     const p = plan();
     return html`<h1>Settings</h1>
@@ -64,8 +125,12 @@ export const settings = {
       <section id="learning"><h2>Learning</h2>${pref('minutes', 'Time per day', `${REVIEW_MIN} minutes of it are for review`)}${pref('studyDays', 'Days per week')}${pref('pyeng', 'Python Engineer track')}
         ${row('Plan starts', html`<input type="date" data-change="start" value="${st.start}" aria-label="Plan starts">`)}<p class="hint">${plural(p.weeks, 'week')}, until ${fmtDate(p.end, true)}. About ${Math.round(p.minutes / 60)} hours of lessons and labs.</p>
         ${pref('goal', 'Daily goal')}${pref('lessonMode', 'Lessons')}${row('Start lessons again', html`<button data-click="restartSteps">${icon('rotate-ccw')}From step 1</button>`)}</section>
-      <section id="labs"><h2>Labs</h2>${machine.canRun ? html`<label class="setting"><span>Run lab commands from the app<small>Commands run as you, in ${machine.labsDir} or in your project folder, and stop after 30 minutes. Steps with sudo stay in your own terminal.</small></span>
-          <input type="checkbox" class="switch" data-change="allowRun" ${machine.allowRun && 'checked'}></label>` : html`<p class="hint">Running commands from the app needs Linux. On Windows, do the labs inside Ubuntu (WSL).</p>`}
+      <section id="labs"><h2>Labs</h2>${
+        machine.canRun
+          ? html`<label class="setting"><span>Run lab commands from the app<small>Commands run as you, in ${machine.labsDir} or in your project folder, and stop after 30 minutes. Steps with sudo stay in your own terminal.</small></span>
+          <input type="checkbox" class="switch" data-change="allowRun" ${machine.allowRun && 'checked'}></label>`
+          : html`<p class="hint">Running commands from the app needs Linux. On Windows, do the labs inside Ubuntu (WSL).</p>`
+      }
         ${PROJECTS.map(x => row(x.name, field(`projectPath ${x.id}`, projectPath(x.id), x.name, 'spellcheck=false'), 'The folder of this project'))}
         ${row('GitHub user name', field('github', githubName(), 'GitHub user name', 'spellcheck=false'))}</section>
       <section id="tutor"><h2>AI tutor</h2>${row(tutorSummary(), html`<button data-click="aiSettings">${icon('settings')}AI settings</button>`, 'Free options: Gemini, Groq, OpenRouter, Ollama')}</section>

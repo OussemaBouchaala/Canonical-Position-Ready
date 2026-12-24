@@ -10,26 +10,45 @@ import { MISSIONS } from '../content/missions.js';
 
 const WEEKS = 16;
 function activity() {
-  const today = new Date(), start = addDays(today, -7 * (WEEKS - 1) - (today.getDay() + 6) % 7), top = Math.max(st.prefs.goal, ...Object.values(st.daily));
+  const today = new Date(),
+    start = addDays(today, -7 * (WEEKS - 1) - ((today.getDay() + 6) % 7)),
+    top = Math.max(st.prefs.goal, ...Object.values(st.daily));
   const days = Array.from({ length: 7 * WEEKS }, (_, i) => addDays(start, i)).filter(d => d <= today);
-  return html`<div class="heat" role="img" aria-label="${days.filter(d => st.days.includes(dayKey(d))).length} study days in the last ${WEEKS} weeks">${days.map(d => {
-    const xp = st.daily[dayKey(d)] || 0;
-    return html`<i class="h${xp ? Math.ceil(4 * xp / top) : st.days.includes(dayKey(d)) ? 1 : 0}" title="${fmtDate(d)}: ${xp} XP"></i>`;
-  })}</div>`;
+  return html`<div class="heat" role="img" aria-label="${days.filter(d => st.days.includes(dayKey(d))).length} study days in the last ${WEEKS} weeks">${days.map(
+    d => {
+      const xp = st.daily[dayKey(d)] || 0;
+      return html`<i class="h${xp ? Math.ceil((4 * xp) / top) : st.days.includes(dayKey(d)) ? 1 : 0}" title="${fmtDate(d)}: ${xp} XP"></i>`;
+    }
+  )}</div>`;
 }
 
-const job = (j, open) => html`<details class="track" ${open && 'open'}><summary><span><b>${j.short}</b><small><a href="${j.url}" target="_blank" rel="noopener">${j.title}</a></small></span>${bar(match(j))}<b>${match(j)}%</b></summary>
+const job = (
+  j,
+  open
+) => html`<details class="track" ${open && 'open'}><summary><span><b>${j.short}</b><small><a href="${j.url}" target="_blank" rel="noopener">${j.title}</a></small></span>${bar(match(j))}<b>${match(j)}%</b></summary>
   <ul class="reqs">${j.reqs.map(r => html`<li><span>${r.label}<small>${r.tracks.map((id, i) => html`${i > 0 && ', '}<a href="#path/${id}">${track(id).title.split(':')[0].split(' (')[0]}</a>`)}</small></span>${bar(reqPct(r))}<b>${reqPct(r)}%</b></li>`)}</ul></details>`;
 
-actions.portfolio = (id, box) => { st.portfolio[id] = box.checked ? 1 : 0; save(); };
+actions.portfolio = (id, box) => {
+  st.portfolio[id] = box.checked ? 1 : 0;
+  save();
+};
 
 export const progress = {
   nav: 'progress',
   title: () => 'Progress',
   view() {
-    const L = level(), { answered, correct } = st.qstats, count = k => Object.keys(st[k]).length, notes = Object.entries(st.notes).filter(([id, t]) => t && lesson(id));
-    const stats = [[LESSONS.filter(l => st.done[l.id]).length, `of ${LESSONS.length} lessons`], [streak(), `days in a row, best ${bestStreak()}`], [answered ? `${Math.round(100 * correct / answered)}%` : '–', 'answers right'],
-      [count('missions'), `of ${Object.keys(MISSIONS).length} missions`], [count('bosses'), `of ${TRACKS.length} bosses`], [st.flashReviews, 'cards reviewed']];
+    const L = level(),
+      { answered, correct } = st.qstats,
+      count = k => Object.keys(st[k]).length,
+      notes = Object.entries(st.notes).filter(([id, t]) => t && lesson(id));
+    const stats = [
+      [LESSONS.filter(l => st.done[l.id]).length, `of ${LESSONS.length} lessons`],
+      [streak(), `days in a row, best ${bestStreak()}`],
+      [answered ? `${Math.round((100 * correct) / answered)}%` : '–', 'answers right'],
+      [count('missions'), `of ${Object.keys(MISSIONS).length} missions`],
+      [count('bosses'), `of ${TRACKS.length} bosses`],
+      [st.flashReviews, 'cards reviewed']
+    ];
     return html`<header class="who"><span class="avatar">${st.profile.avatar}</span><div><h1>${st.profile.name}</h1><p class="hint">${st.profile.role}</p></div></header>
       <p><b>Level ${L.n}: ${L.name}</b> <span class="hint">${st.xp} XP, ${L.left} to the next level</span></p>${bar(L.pct)}
       <dl class="stats">${stats.map(([n, label]) => html`<div><dd>${n}</dd><dt>${label}</dt></div>`)}</dl>

@@ -5,14 +5,27 @@ import { createCluster } from '../js/cluster.js';
 import { MISSIONS, EDITOR } from '../content/missions.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
-const wait = (ms = 8000) => { for (let i = 0; i < ms; i += 200) mock.timers.tick(200); };
-const text = out => String(out).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const wait = (ms = 8000) => {
+  for (let i = 0; i < ms; i += 200) mock.timers.tick(200);
+};
+const text = out =>
+  String(out)
+    .replace(/<[^>]+>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
 function start(setup) {
   const c = createCluster();
   c.reset(setup);
   c.editor = EDITOR;
   wait();
-  return { c, k: line => text(c.run('kubectl ' + line)), pods: (name, ns = 'default') => c.list('Pod', ns).filter(p => p.metadata.name.startsWith(name + '-') && p._.ready) };
+  return {
+    c,
+    k: line => text(c.run('kubectl ' + line)),
+    pods: (name, ns = 'default') => c.list('Pod', ns).filter(p => p.metadata.name.startsWith(name + '-') && p._.ready)
+  };
 }
 
 test('a deployment keeps its replicas and replaces a deleted pod', () => {
@@ -31,12 +44,18 @@ test('a deployment keeps its replicas and replaces a deleted pod', () => {
 test('every way to name a resource works', () => {
   const { c, k } = start();
   k('create deploy web --image=nginx');
-  for (const [cmd, n] of [['scale deployment web --replicas=2', 2], ['scale deployment/web --replicas=3', 3], ['scale deploy web --replicas 4', 4], ['scale deployments.apps/web --replicas=5', 5]]) {
+  for (const [cmd, n] of [
+    ['scale deployment web --replicas=2', 2],
+    ['scale deployment/web --replicas=3', 3],
+    ['scale deploy web --replicas 4', 4],
+    ['scale deployments.apps/web --replicas=5', 5]
+  ]) {
     assert.match(k(cmd), /scaled$/, cmd);
     assert.equal(c.find('Deployment', 'web').spec.replicas, n);
   }
   k('create namespace dev');
-  for (const flag of ['-n dev', '-n=dev', '--namespace dev', '--namespace=dev']) assert.match(k(`create configmap c${flag.length}${flag.includes('=') ? 'e' : ''} --from-literal=A=1 ${flag}`), /created$/, flag);
+  for (const flag of ['-n dev', '-n=dev', '--namespace dev', '--namespace=dev'])
+    assert.match(k(`create configmap c${flag.length}${flag.includes('=') ? 'e' : ''} --from-literal=A=1 ${flag}`), /created$/, flag);
   assert.equal(c.list('ConfigMap', 'dev').length, 4);
 });
 
@@ -79,7 +98,11 @@ test('a rolling update never drops below 75% and can be undone', () => {
   k('create deployment web --image=nginx:1.26 --replicas=4');
   wait();
   k('set image deployment/web nginx=nginx:1.27');
-  for (let i = 0; i < 60; i++) { wait(200); assert.ok(pods('web').length >= 3, `only ${pods('web').length} ready`); assert.ok(c.list('Pod', 'default').filter(p => p._.state !== 'Terminating').length <= 5); }
+  for (let i = 0; i < 60; i++) {
+    wait(200);
+    assert.ok(pods('web').length >= 3, `only ${pods('web').length} ready`);
+    assert.ok(c.list('Pod', 'default').filter(p => p._.state !== 'Terminating').length <= 5);
+  }
   assert.ok(pods('web').every(p => p.spec.containers[0].image === 'nginx:1.27'));
   assert.match(k('rollout status deploy/web'), /successfully rolled out/);
   assert.equal(k('rollout undo deploy/web'), 'deployment.apps/web rolled back');
@@ -109,7 +132,8 @@ test('services find pods by label, and only ready ones', () => {
   const { c, k } = start();
   k('create deployment web --image=nginx --replicas=2');
   k('expose deployment web --port=80 --target-port=8000');
-  const svc = c.find('Service', 'web'), call = 'run tmp --rm -it --image=curlimages/curl -- curl http://web';
+  const svc = c.find('Service', 'web'),
+    call = 'run tmp --rm -it --image=curlimages/curl -- curl http://web';
   assert.match(k(call), /Connection refused/);
   wait();
   assert.equal(c.endpoints(svc).length, 2);
@@ -161,7 +185,10 @@ for (const [id, m] of Object.entries(MISSIONS)) {
     c.editor = EDITOR;
     m.goals.forEach((g, i) => {
       assert.ok(!g.ok(c), `${id} goal ${i + 1} is reached before doing it`);
-      const cmd = g.cmd.replace(/(\w+)-…/, (_, name) => c.list('Pod', 'default').find(p => p.metadata.name.startsWith(name + '-')).metadata.name);
+      const cmd = g.cmd.replace(
+        /(\w+)-…/,
+        (_, name) => c.list('Pod', 'default').find(p => p.metadata.name.startsWith(name + '-')).metadata.name
+      );
       const out = text(c.run(cmd));
       wait(25000);
       assert.ok(g.ok(c), `${id} goal ${i + 1}: "${cmd}" answered:\n${out}`);
