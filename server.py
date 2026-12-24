@@ -68,7 +68,7 @@ def save_progress(d):
         rev = old.pop("_rev", 0)
         if d.get("baseRev") != rev:  # another tab saved first: the page merges both and tries again
             raise Problem(409, rev=rev, state=old)
-        backup()
+        backup("before-import" if new.get("epoch", 0) != old.get("epoch", 0) else "")
         write_json(PROGRESS, {**new, "_rev": rev + 1})
         if new.get("xp", 0) != old.get("xp", 0):
             first = not os.path.exists(LOG)

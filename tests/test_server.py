@@ -111,9 +111,13 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("/api/progress"), (200, {"rev": 8, "state": new}))
         self.assertEqual(self.call("/api/progress", {"state": {"xp": 1}, "baseRev": 7}), (409, {"rev": 8, "state": new}))
         self.assertEqual(self.call("/api/progress", {"state": {"xp": "lots"}, "baseRev": 8})[0], 400)
+        self.assertEqual(self.call("/api/progress", {"state": {"xp": 5, "epoch": 9}, "baseRev": 8})[0], 200)
+        [imported] = (self.app / "backups").glob("progress-before-import-*.json")
+        self.assertEqual(json.loads(imported.read_text())["xp"], 60, "an import keeps a copy of what it replaces")
+        self.call("/api/progress", {"state": new, "baseRev": 9})
         self.assertIn(",60,2,0,0", (self.app / "activity_log.csv").read_text())
         self.assertEqual(self.call("/api/reset", {})[0], 200)
-        self.assertEqual(self.call("/api/progress")[1]["rev"], 9)
+        self.assertEqual(self.call("/api/progress")[1]["rev"], 11)
         saved = [json.loads(f.read_text()) for f in (self.app / "backups").glob("progress-before-reset-*.json")]
         self.assertEqual(saved[0]["xp"], 60)
 
