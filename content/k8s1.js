@@ -267,7 +267,7 @@ spec:
       ]
     },
     {
-      id: 'k3', title: 'Services: stable networking', xp: 100, min: 30, diagram: 'service', missions: ['expose'],
+      id: 'k3', title: 'Services: stable networking', xp: 100, min: 30, diagram: 'service', missions: ['expose', 'selector'],
       body: `<p>Pods get new IPs every time they are recreated. A <b>Service</b> gives a stable virtual IP + DNS name and load-balances to all pods matching its <b>selector</b>.</p>
 <pre>apiVersion: v1
 kind: Service
@@ -388,7 +388,7 @@ spec:
       docs: [{ t: 'Service', u: 'https://kubernetes.io/docs/concepts/services-networking/service/' }]
     },
     {
-      id: 'k4', title: 'Scaling, rolling updates & rollbacks', xp: 100, min: 30, diagram: 'rollout', missions: ['rollout'],
+      id: 'k4', title: 'Scaling, rolling updates & rollbacks', xp: 100, min: 30, diagram: 'rollout', missions: ['rollout', 'drain'],
       body: `<pre>kubectl scale deployment cvapi --replicas=5
 kubectl set image deployment/cvapi api=ghcr.io/you/cvapi:0.2.0
 kubectl rollout status deployment/cvapi
@@ -501,7 +501,7 @@ cvapi-6c4b-p2x   1/1   Running   0   43s   ← Ready only after the model loaded
       docs: [{ t: 'Probes', u: 'https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/' }]
     },
     {
-      id: 'k5', title: 'ConfigMaps, Secrets, Volumes & Namespaces', xp: 100, min: 35, diagram: 'config', missions: ['config'],
+      id: 'k5', title: 'ConfigMaps, Secrets, Volumes & Namespaces', xp: 100, min: 35, diagram: 'config', missions: ['config', 'crash'],
       body: `<p>Never bake config into images. Inject it:</p>
 <pre>kubectl create configmap cvapi-cfg --from-literal=CONF_THRESHOLD=0.4
 kubectl create secret generic mlflow-cred --from-literal=PASSWORD=s3cr3t</pre>

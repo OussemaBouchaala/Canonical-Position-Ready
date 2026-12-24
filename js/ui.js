@@ -6,7 +6,7 @@ import { st } from './state.js';
 export const bar = (pct, label) => html`<span class="bar" role="img" aria-label="${label || pct + '%'}"><i style="width:${pct}%"></i></span>`;
 
 // A code block with a copy button. more = extra buttons, such as Run.
-export const code = (text, title = '', more = '') => html`<div class="code"><div class="code-bar"><span>${title}</span>${more}
+export const code = (text, title = '', more = '') => html`<div class="code ${!title && 'bare'}"><div class="code-bar"><span>${title}</span>${more}
   <button class="quiet" data-click="copy" aria-label="Copy" title="Copy">${icon('copy')}</button></div><pre>${text}</pre></div>`;
 actions.copy = async el => {
   await navigator.clipboard.writeText(el.closest('.code').querySelector('pre').textContent);

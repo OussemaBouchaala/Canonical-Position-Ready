@@ -33,7 +33,7 @@ export const progress = {
     return html`<header class="who"><span class="avatar">${st.profile.avatar}</span><div><h1>${st.profile.name}</h1><p class="hint">${st.profile.role}</p></div></header>
       <p><b>Level ${L.n}: ${L.name}</b> <span class="hint">${st.xp} XP, ${L.left} to the next level</span></p>${bar(L.pct)}
       <dl class="stats">${stats.map(([n, label]) => html`<div><dd>${n}</dd><dt>${label}</dt></div>`)}</dl>
-      <section><h2>Activity</h2>${activity()}<p class="hint">Last ${WEEKS} weeks. Darker days have more XP.</p></section>
+      <section><h2>Activity</h2>${activity()}<p class="hint">Last ${WEEKS} weeks. A stronger colour means more XP.</p></section>
       <section><h2>Job match</h2><p class="hint">An estimate: it starts from your CV and grows with every lesson and boss you finish.</p>${JOBS.map((j, i) => job(j, !i))}</section>
       <section><h2>Portfolio</h2><p class="hint">What a recruiter can open and check.</p><ul class="checks">${PORTFOLIO.map(p => html`<li><label><input type="checkbox" data-change="portfolio ${p.id}" ${st.portfolio[p.id] && 'checked'}>${p.t}</label></li>`)}</ul></section>
       <section><h2>Badges</h2><ul class="badges">${BADGES.map(b => html`<li class="${st.badges[b.id] && 'done'}">${icon(b.icon)}<b>${b.t}</b><small>${b.d}</small></li>`)}</ul></section>

@@ -3,7 +3,7 @@ import { html, raw, actions, plural } from './util.js';
 import { icon } from './icons.js';
 import { st, save, gain, studied } from './state.js';
 import { lesson } from '../content/index.js';
-import { CARDS } from '../content/cards.js';
+import CARDS from '../content/cards.js';
 import { questionAt, options, tally, reshuffle } from './quiz.js';
 
 const DAY = 1440, LADDER = [1, 10, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 90 * DAY]; // minutes until a card comes back, by box

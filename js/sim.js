@@ -6,7 +6,7 @@ import { st, save, gain, on } from './state.js';
 import { LESSONS } from '../content/index.js';
 import { MISSIONS, EDITOR } from '../content/missions.js';
 
-const WELCOME = html`<span class="dim">A MicroK8s cluster with 3 nodes, simulated in this page. Type help to see the commands.</span>`;
+const WELCOME = html`<span class="dim">A pretend MicroK8s cluster with 3 nodes.\nType help to see the commands.</span>`;
 let cluster, lines = [WELCOME], mission = null, reached = new Set(), hints = new Set(), drawing;
 const history = [];
 let back = 0; // how far ↑ went

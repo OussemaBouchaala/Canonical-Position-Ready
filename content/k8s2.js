@@ -228,7 +228,7 @@ mkdir -p deploy && cd deploy`,
       docs: [{ t: 'Helm docs', u: 'https://helm.sh/docs/' }]
     },
     {
-      id: 'a3', title: 'Resources, autoscaling & GPUs for ML', xp: 100, min: 30,
+      id: 'a3', title: 'Resources, autoscaling & GPUs for ML', xp: 100, min: 30, missions: ['pending', 'oom'],
       body: `<pre>resources:
   requests: { cpu: "500m", memory: "1Gi" }   # scheduler reserves this
   limits:   { cpu: "2",    memory: "2Gi", nvidia.com/gpu: 1 }</pre>
@@ -322,7 +322,7 @@ trainer-0   0/1    OOMKilled 3
       ]
     },
     {
-      id: 'a4', title: 'RBAC & identity', xp: 80, min: 25,
+      id: 'a4', title: 'RBAC & identity', xp: 80, min: 25, missions: ['rbac'],
       body: `<p>Who can do what? <b>ServiceAccount</b> (identity of a pod) + <b>Role</b> (allowed verbs on resources) + <b>RoleBinding</b> (glue).</p>
 <pre>kind: Role
 metadata: { name: pod-reader, namespace: dev }

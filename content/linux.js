@@ -105,7 +105,7 @@ root    8  0.0  0.0 ps aux`,
         title: 'Meet your Ubuntu machine', where: 'labs',
         steps: [
           {
-            min: 30, t: 'Check which Ubuntu, kernel and init system you run', c: 'lsb_release -a; uname -r; ps -p 1 -o comm=',
+            t: 'Check which Ubuntu, kernel and init system you run', c: 'lsb_release -a; uname -r; ps -p 1 -o comm=',
             how: ['Open a terminal: **Ctrl+Alt+T**.', 'Run the command. `lsb_release` names your Ubuntu release, `uname -r` the Linux kernel version.'],
             see: '"Ubuntu 24.04.x LTS" and a kernel like 6.x.0-xx-generic.'
           },

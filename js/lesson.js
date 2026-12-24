@@ -85,7 +85,7 @@ const BODY = {
       <p class="buttons"><a class="button primary" href="#lesson/${l.id}/quiz">Take the quiz</a>${tabs(l).slice(3).map(t => html`<a class="button" href="#lesson/${l.id}/${t}">${TABS[t]}</a>`)}</p>`;
   }
 };
-const article = (l, s, i) => html`<article class="step" data-key="${l.id}:${i}"><p class="kind">${LABELS[s.t]}</p>${s.h && html`<h2>${raw(s.h)}</h2>`}${BODY[s.t](l, s, i)}
+const article = (l, s, i) => html`<article class="step" data-key="${l.id}:${i}">${i > 0 && html`<p class="kind">${LABELS[s.t]}</p>`}${s.h && html`<h2>${raw(s.h)}</h2>`}${BODY[s.t](l, s, i)}
   ${/^(intro|concept|example)$/.test(s.t) && html`<p><button class="quiet" data-click="ask About “${s.h}”: explain it again in a different way, with a new simple example.">${icon('message-circle')}Ask Kube to explain it differently</button></p>`}</article>`;
 
 function learn(l) {
