@@ -1,0 +1,363 @@
+// MLOps: MLflow, Kubeflow Pipelines, DVC, Feast and orchestrators.
+export default {
+  id: 'mlops', icon: '🧠', title: 'MLOps Stack: Kubeflow, MLflow, DVC, Feast, Airflow',
+  req: 'Kubeflow, MLFlow, DVC, Feast · Airflow/Temporal · data pipelines',
+  intro: 'Your strongest area: you already train YOLO models and use DVC. Now industrialise it on Kubernetes.',
+  lessons: [
+    {
+      id: 'm1', title: 'The MLOps lifecycle', xp: 60, min: 20, diagram: 'mlops',
+      body: `<p>MLOps = DevOps for models: reproducible data, tracked experiments, automated pipelines, versioned models, monitored serving.</p>
+<table class="matrix"><tr><th>Need</th><th>Tool (Canonical-supported)</th></tr>
+<tr><td>Version data</td><td>DVC</td></tr><tr><td>Reuse features online/offline</td><td>Feast</td></tr>
+<tr><td>Run multi-step training on K8s</td><td>Kubeflow Pipelines</td></tr><tr><td>Track runs, params, metrics, models</td><td>MLflow</td></tr>
+<tr><td>Hyperparameter tuning</td><td>Katib (Kubeflow)</td></tr><tr><td>Serve models</td><td>KServe</td></tr>
+<tr><td>General workflow orchestration</td><td>Airflow / Temporal</td></tr></table>
+<div class="callout job">🎯 Your story: "In my livestock project I did X with DVC; I rebuilt it as a Kubeflow pipeline with MLflow tracking on MicroK8s." That's exactly the product the team ships.</div>`,
+      steps: [
+        {
+          t: 'concept', h: 'Why a notebook is not a product',
+          html: `<p>A model in a notebook answers "can this work?". Production asks more: can someone <b>rebuild</b> it from scratch, <b>compare</b> it with last month's model, <b>deploy</b> it safely, and <b>notice</b> when it gets worse?</p>
+<p>MLOps is the set of habits and tools that make those answers "yes".</p>`
+        },
+        {
+          t: 'concept', h: 'The loop, not the line', d: 'mlops',
+          html: '<p>Data → features → training → tracking → registry → serving → <b>monitoring</b>, and monitoring feeds back into new data and retraining. The feedback arrow is what turns a project into an operated system.</p>'
+        },
+        {
+          t: 'example', h: 'Your livestock project mapped to tools',
+          code: `raw drone images ──► DVC (versioned dataset v3)
+tiles + labels    ──► KFP step "prepare" (container)
+YOLO training     ──► KFP step "train" on 1 GPU, logs to MLflow
+best.pt + mAP50   ──► MLflow registry: livestock-detector v7 @champion
+FastAPI service   ──► KServe / your Deployment loads @champion
+drift on new farm ──► alert → new data → pipeline re-run`,
+          note: 'This is the exact story to tell in the interview, with your numbers.'
+        },
+        {
+          t: 'predict',
+          q: "Six months later, a farmer reports worse detections. With only a notebook and best.pt on your laptop, what can't you answer?",
+          a: "Which data and parameters produced that model, whether the data changed since, and how the current model compares with earlier ones. Without versioned data (DVC), tracked runs (MLflow) and a pipeline (KFP), you can't reproduce or compare."
+        },
+        {
+          t: 'check', q: 'Which part of the loop catches "the model got worse on new farms"?',
+          o: ['Monitoring (drift/quality metrics on live data)', 'The training step', 'The Dockerfile', 'The model registry'],
+          a: 0, e: 'Only monitoring of live inputs/outputs reveals degradation after deployment.'
+        },
+        {
+          t: 'key',
+          items: [
+            'MLOps = reproducible data, tracked experiments, automated pipelines, versioned models, monitored serving.',
+            "Kubeflow (pipelines, Katib, KServe, notebooks) + MLflow are Canonical's supported stack.",
+            'The feedback loop (monitor → retrain) is the "Ops" part.'
+          ]
+        },
+        {
+          t: 'mistake',
+          items: [
+            [
+              `"Our model is in Git LFS, that's MLOps"`,
+              'Versioning the artifact is one piece; you also need data versions, run tracking and a repeatable pipeline.'
+            ]
+          ]
+        }
+      ],
+      quiz: [
+        { q: 'Hyperparameter tuning in Kubeflow:', o: ['KServe', 'Katib', 'Feast', 'Dex'], a: 1, e: 'Katib.' },
+        { q: 'Serving models in Kubeflow:', o: ['KServe', 'Katib', 'DVC', 'Argo'], a: 0, e: 'KServe.' }
+      ],
+      lab: { title: 'Map your project', steps: [{ min: 20, t: 'Draw your livestock pipeline and label which tool owns each step', c: '' }] },
+      videos: [{ l: 'MLOps explained', q: 'mlops explained lifecycle' }],
+      docs: [{ t: 'Canonical MLOps', u: 'https://canonical.com/mlops' }]
+    },
+    {
+      id: 'm2', title: 'MLflow: tracking & model registry', xp: 90, min: 30,
+      body: `<pre>import mlflow
+mlflow.set_tracking_uri("http://mlflow:5000")
+mlflow.set_experiment("livestock-yolo")
+with mlflow.start_run():
+    mlflow.log_params({"imgsz": 1280, "p2_head": True, "sahi": True})
+    results = model.train(...)
+    mlflow.log_metric("mAP50", results.box.map50)
+    mlflow.log_artifact("runs/detect/train/weights/best.pt")
+    mlflow.register_model(f"runs:/{run.info.run_id}/model", "livestock-detector")</pre>
+<p>Registry stages/aliases: <code>@champion</code>, <code>@challenger</code>. Your serving code loads <code>models:/livestock-detector@champion</code>, so promotions need no code change.</p>`,
+      steps: [
+        {
+          t: 'concept', h: 'Runs, experiments, artifacts',
+          html: `<ul><li><b>Experiment</b>: a folder for one problem ("livestock-yolo").</li><li><b>Run</b>: one training execution with its <b>params</b> (inputs: imgsz, epochs), <b>metrics</b> (outputs: mAP50, loss per epoch) and <b>artifacts</b> (files: weights, plots).</li></ul>
+<p>The MLflow UI then lets you sort 50 runs by mAP50 and open the exact parameters of the best one.</p>`
+        },
+        {
+          t: 'example', h: 'Log metrics per epoch',
+          code: `import mlflow
+mlflow.set_experiment("livestock-yolo")
+with mlflow.start_run(run_name="p2-head-1280"):
+    mlflow.log_params({"imgsz": 1280, "epochs": 3})
+    for epoch, m in enumerate([0.41, 0.55, 0.61]):
+        mlflow.log_metric("mAP50", m, step=epoch)
+    mlflow.log_artifact("runs/detect/train/weights/best.pt")`,
+          out: `$ mlflow ui --port 5000
+# Run "p2-head-1280": params imgsz=1280, epochs=3 · mAP50 0.61 (chart over 3 steps) · artifact best.pt`
+        },
+        {
+          t: 'concept', h: 'The model registry and aliases', d: 'registry',
+          html: `<p>Registering a model gives it a name and numbered <b>versions</b>. An <b>alias</b> such as <code>@champion</code> is a movable pointer to one version.</p>
+<p>Serving code loads <code>models:/livestock-detector@champion</code>. To promote v8, move the alias. No redeploy, no code change, and moving it back is an instant rollback.</p>`
+        },
+        {
+          t: 'predict', q: 'v8 is @champion and causes errors. What is the fastest safe fix?',
+          a: 'Move @champion back to v7 (one API call or a click in the UI). Serving picks up v7 on its next load. This is the model equivalent of kubectl rollout undo.'
+        },
+        {
+          t: 'check', q: 'Which belongs in log_params rather than log_metric?',
+          o: ['Learning rate you chose', 'Validation loss', 'mAP50 per epoch', 'Inference latency'], a: 0,
+          e: 'Params are inputs you set before training; metrics are measured results, often over steps.'
+        },
+        {
+          t: 'key',
+          items: [
+            'Params = inputs, metrics = measured outputs over steps, artifacts = files.',
+            'Registry = named, versioned models; aliases (@champion) decouple serving from versions.',
+            'Charmed MLflow deploys the tracking server + database + object storage with Juju.'
+          ]
+        },
+        {
+          t: 'mistake',
+          items: [
+            ['Logging only the final metric', 'Log per epoch with step= so you can see overfitting curves.'],
+            ['Hard-coding a model version in serving code', "Load by alias so promotions don't need code changes."]
+          ]
+        }
+      ],
+      quiz: [
+        {
+          q: 'Why register models with aliases?',
+          o: [
+            'MLflow trains faster with aliased runs',
+            'serving loads "@champion" without code changes',
+            'aliases compress the stored model files',
+            'PyTorch needs an alias to load weights'
+          ],
+          a: 1, e: 'Decouple deploy from code.'
+        }
+      ],
+      lab: {
+        title: 'Track a real YOLO run',
+        steps: [
+          { min: 20, t: 'Run MLflow locally (compose from the containers track)', c: '' },
+          { min: 25, t: 'Log params/metrics/weights of one training', c: '' },
+          { t: 'Compare 2 runs in the UI (P2 head vs not)', c: '' }
+        ]
+      },
+      videos: [{ l: 'MLflow tutorial', q: 'mlflow tutorial tracking model registry' }],
+      docs: [
+        { t: 'Charmed MLflow docs', u: 'https://documentation.ubuntu.com/charmed-mlflow/en/latest/' },
+        { t: 'MLflow docs', u: 'https://mlflow.org/docs/latest/' }
+      ]
+    },
+    {
+      id: 'm3', title: 'Kubeflow Pipelines (KFP v2)', xp: 120, min: 40,
+      body: `<p>Each step = a containerised component; the pipeline = a DAG Kubeflow runs as pods.</p>
+<pre>from kfp import dsl, compiler
+
+@dsl.component(base_image="python:3.12", packages_to_install=["pandas"])
+def prepare(out_data: dsl.Output[dsl.Dataset]):
+    ...
+
+@dsl.component(base_image="ghcr.io/you/yolo-train:0.1")
+def train(data: dsl.Input[dsl.Dataset], epochs: int) -> float:
+    ...; return map50
+
+@dsl.pipeline(name="livestock")
+def pipe(epochs: int = 50):
+    d = prepare()
+    t = train(data=d.outputs["out_data"], epochs=epochs)
+    t.set_accelerator_type("nvidia.com/gpu").set_accelerator_limit(1)
+
+compiler.Compiler().compile(pipe, "pipe.yaml")</pre>
+<p>Upload <code>pipe.yaml</code> in the Kubeflow UI or with the KFP client, run it, inspect each step's logs and artifacts.</p>`,
+      steps: [
+        {
+          t: 'concept', h: 'A pipeline is a graph of containers', d: 'kfpDag',
+          html: `<p>Each <b>component</b> is a Python function that KFP packages into a container. Outputs of one become inputs of the next, and that dependency graph (a DAG) decides what runs in parallel and in which order.</p>
+<p>Every step runs as its own pod, so each can have its own image, CPU/GPU and memory.</p>`
+        },
+        {
+          t: 'example', h: 'Pass data between steps',
+          code: `from kfp import dsl
+
+@dsl.component(base_image="python:3.12")
+def make_numbers(n: int) -> list:
+    return list(range(n))
+
+@dsl.component(base_image="python:3.12")
+def total(xs: list) -> int:
+    return sum(xs)
+
+@dsl.pipeline(name="tiny")
+def tiny(n: int = 5):
+    nums = make_numbers(n=n)
+    total(xs=nums.output)`,
+          out: `Run "tiny" (n=5)
+  make_numbers  ✔  output: [0, 1, 2, 3, 4]
+  total         ✔  output: 10`,
+          note: 'Small values are passed as parameters; large files (datasets, models) as Artifacts, which KFP stores in object storage (MinIO in Charmed Kubeflow).'
+        },
+        {
+          t: 'predict',
+          q: 'Your pipeline has steps download → (train_a, train_b) → compare. How long does it take if download=2 min, each train=10 min, compare=1 min?',
+          a: "About 13 minutes, not 23. train_a and train_b don't depend on each other, so KFP runs them in parallel pods after download, then compare."
+        },
+        {
+          t: 'concept', h: "Caching: don't redo finished work",
+          html: '<p>KFP caches a step when its component and inputs are identical to a previous successful run. Change only the training epochs, and the download/prepare steps are skipped instantly.</p>'
+        },
+        {
+          t: 'check',
+          q: 'A component imports pandas but fails with ModuleNotFoundError in the cluster, though it works locally. Fix?',
+          o: [
+            'Add packages_to_install=["pandas"] or use an image that has it',
+            'Install pandas on your laptop',
+            'Run the pipeline again',
+            'Give it a GPU'
+          ],
+          a: 0,
+          e: "Each component runs in its own container; your laptop's environment doesn't exist there."
+        },
+        {
+          t: 'key',
+          items: [
+            'Component = containerised function; pipeline = DAG of components.',
+            'Independent steps run in parallel; artifacts flow through object storage.',
+            'Caching skips unchanged steps; GPUs are requested per step.'
+          ]
+        },
+        {
+          t: 'mistake',
+          items: [
+            [
+              'Putting the whole training script in one giant component',
+              'Split prepare/train/evaluate so steps can be cached, retried and inspected separately.'
+            ]
+          ]
+        }
+      ],
+      quiz: [
+        {
+          q: 'Each pipeline component runs as…', o: ['a Python thread', 'a pod/container', 'a separate VM', 'a cron job'], a: 1,
+          e: 'Containerised steps on K8s.'
+        },
+        {
+          q: 'How do you give a step a GPU?',
+          o: ['set_accelerator_limit', 'setting env GPU=1', 'impossible in KFP', 'a Helm chart value'],
+          a: 0, e: 'KFP v2 accelerator API.'
+        }
+      ],
+      lab: {
+        title: 'Flagship project: your pipeline',
+        steps: [
+          {
+            min: 180, t: 'Deploy Charmed Kubeflow on MicroK8s (needs ~16GB RAM; else use a cloud VM)',
+            c: 'see documentation.ubuntu.com/charmed-kubeflow → Get started'
+          },
+          { min: 90, t: 'Write prepare → train → evaluate components', c: '' },
+          { min: 30, t: 'Log to MLflow from the train step', c: '' },
+          { min: 45, t: 'Publish repo with diagram + README: this is your CV line', c: '' }
+        ]
+      },
+      videos: [
+        { l: 'Kubeflow Pipelines tutorial', q: 'kubeflow pipelines v2 tutorial' },
+        { l: 'Charmed Kubeflow demo', q: 'charmed kubeflow canonical demo' }
+      ],
+      docs: [
+        { t: 'Charmed Kubeflow docs', u: 'https://documentation.ubuntu.com/charmed-kubeflow' },
+        { t: 'KFP docs', u: 'https://www.kubeflow.org/docs/components/pipelines/' }
+      ]
+    },
+    {
+      id: 'm4', title: 'DVC, Feast & workflow orchestrators', xp: 80, min: 30,
+      body: `<pre>dvc init && dvc add data/raw
+dvc remote add -d s3 s3://bucket/dvc
+dvc push            # data to S3/MinIO, .dvc pointer to git
+dvc repro           # rerun pipeline stages that changed (dvc.yaml)</pre>
+<p><b>Feast</b>: define features once, serve them offline (training) and online (low-latency inference), so there's no training/serving skew.</p>
+<p><b>Airflow</b> (DAGs in Python, schedule-oriented) vs <b>Temporal</b> (durable code workflows) vs <b>KFP</b> (ML on K8s). Know when each fits.</p>`,
+      steps: [
+        {
+          t: 'concept', h: 'DVC: Git for data, without putting data in Git', d: 'dvcFlow',
+          html: `<p><code>dvc add data/raw</code> moves the data to a cache and writes a tiny <code>data/raw.dvc</code> file with its hash. You commit the small file to Git and <code>dvc push</code> the real data to S3/MinIO.</p>
+<p>Checking out an old commit + <code>dvc pull</code> brings back the exact dataset of that day.</p>`
+        },
+        {
+          t: 'example', h: "Go back to last month's dataset",
+          code: `git log --oneline -- data/raw.dvc
+git checkout 3f1a2b9 -- data/raw.dvc
+dvc pull data/raw
+dvc status`,
+          out: `9c0d1e2 Add farm B images
+3f1a2b9 Initial 2,400 annotated tiles
+Data and pipelines are up to date.`
+        },
+        {
+          t: 'concept', h: 'Feast and orchestrators',
+          html: `<p><b>Feast</b> keeps feature definitions in one place and serves the same values for training (offline store) and for live predictions (online store). This prevents <b>training/serving skew</b>: the model seeing different feature logic in production than in training.</p>
+<p><b>Airflow</b>: time-scheduled DAGs ("every night at 2am"). <b>Temporal</b>: long-running, durable code workflows. <b>KFP</b>: ML pipelines on Kubernetes with artifacts and caching.</p>`
+        },
+        {
+          t: 'predict',
+          q: 'In training, "avg_weight_7d" was computed with pandas over 7 days. In production, a developer recomputes it in SQL over the last 7 rows. What goes wrong?',
+          a: 'Training/serving skew: 7 rows is not 7 days, so the live feature differs from what the model learned. Accuracy silently drops. Defining the feature once (Feast) avoids this.'
+        },
+        {
+          t: 'check',
+          q: 'You need to retrain every Sunday and also run an ad-hoc GPU pipeline. Reasonable combination?',
+          o: ['A scheduler (Airflow or a recurring KFP run) triggering a KFP pipeline', 'Only cron on your laptop', 'Only DVC', 'Feast'],
+          a: 0,
+          e: 'KFP runs the ML steps on Kubernetes; scheduling can come from KFP recurring runs or an orchestrator like Airflow.'
+        },
+        {
+          t: 'key',
+          items: [
+            'DVC versions data by hash; Git stores the pointer, remote storage stores the data.',
+            'Feast = one definition of features for training and serving.',
+            'Pick orchestrators by need: Airflow (schedules), Temporal (durable workflows), KFP (ML on K8s).'
+          ]
+        },
+        { t: 'mistake', items: [['git add on a 10 GB dataset', 'Use dvc add and dvc push; commit only the .dvc file.']] }
+      ],
+      quiz: [
+        {
+          q: 'Feast mainly solves…',
+          o: [
+            'GPU scheduling for training jobs',
+            'training/serving skew of features',
+            'logging and tracing of pipelines',
+            'auth between ML microservices'
+          ],
+          a: 1, e: 'Same feature definitions offline & online.'
+        },
+        {
+          q: 'dvc push uploads…',
+          o: ['your code to GitHub', 'data to remote storage', 'the Docker image to GHCR', 'the model to the MLflow registry'],
+          a: 1, e: 'Data/artifacts to remote.'
+        }
+      ],
+      lab: { title: 'DVC + MinIO on K8s', steps: [{ min: 60, t: 'Deploy MinIO on MicroK8s and use it as DVC remote', c: 'microk8s enable minio' }] },
+      videos: [
+        { l: 'DVC tutorial', q: 'dvc data version control tutorial' },
+        { l: 'Feast feature store intro', q: 'feast feature store tutorial' },
+        { l: 'Airflow intro', q: 'apache airflow tutorial beginners' }
+      ],
+      docs: [{ t: 'DVC', u: 'https://dvc.org/doc' }, { t: 'Feast', u: 'https://docs.feast.dev/' }]
+    }
+  ],
+  boss: [
+    {
+      q: 'Canonical packages Kubeflow as…',
+      o: ['an official Helm chart', 'Charmed Kubeflow (Juju bundle)', 'a prebuilt Ubuntu VM image', 'a pip package (kubeflow)'],
+      a: 1, e: 'Charmed Kubeflow bundle.'
+    },
+    { q: 'Experiment tracking:', o: ['Feast', 'MLflow', 'KServe', 'Dex'], a: 1, e: 'MLflow.' },
+    { q: 'DAG of containerised ML steps on K8s:', o: ['KFP', 'DVC', 'Feast', 'Prometheus'], a: 0, e: 'Kubeflow Pipelines.' }
+  ]
+};

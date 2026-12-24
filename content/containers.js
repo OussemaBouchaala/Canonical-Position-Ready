@@ -1,0 +1,303 @@
+// Containers: images, Dockerfiles, Compose and registries.
+export default {
+  id: 'containers', icon: '📦', title: 'Containers (Docker → OCI)', req: 'Experience with container technologies (Docker, LXD, Kubernetes)',
+  intro: 'Kubernetes runs containers. Before orchestrating them, master building small, secure, reproducible images.',
+  lessons: [
+    {
+      id: 'c1', title: 'Containers vs VMs, images vs containers', xp: 50, min: 20, diagram: 'vmVsContainer',
+      body: `<p>A <b>VM</b> virtualises hardware and boots a full OS. A <b>container</b> is a process sharing the host kernel, so it starts in milliseconds and weighs megabytes.</p>
+<div class="analogy">🍰 <b>Image</b> = recipe + frozen cake layers (read-only). <b>Container</b> = a slice you're eating right now (running, with a thin writable layer on top). Many containers from one image.</div>
+<p>Canonical also builds <b>LXD</b> (system containers + VMs) and <b>Rocks</b> (OCI images built with Rockcraft on Ubuntu). Same concepts.</p>`,
+      steps: [
+        {
+          t: 'concept', h: 'Image layers, explained with a sandwich', d: 'layers',
+          html: `<p>An image is a stack of <b>read-only layers</b>: Ubuntu base, then Python, then your libraries, then your code. Each Dockerfile instruction adds one layer.</p>
+<p>A running container adds one thin <b>writable layer</b> on top. Delete the container and that layer is gone, which is why data must live in volumes.</p>
+<div class="analogy">🥪 <b>Analogy:</b> the image is a sandwich in the fridge. Each container is someone eating a copy with their own sauce on top. The fridge sandwich never changes.</div>`
+        },
+        {
+          t: 'example', h: 'Look inside an image',
+          code: `docker pull python:3.12-slim
+docker history python:3.12-slim --format "{{.Size}}\\t{{.CreatedBy}}" | head -4
+docker run --rm python:3.12-slim python -c "import sys; print(sys.version)"`,
+          out: `0B      CMD ["python3"]
+41MB    RUN /bin/sh -c set -eux; ... install python
+9.2MB   RUN /bin/sh -c set -eux; apt-get update ...
+74.8MB  # debian:bookworm-slim base
+3.12.7 (main, Oct  1 2026, 08:15:11) [GCC 12.2.0]`,
+          note: 'Each line is a layer. Two images built on the same base share those layers on disk.'
+        },
+        {
+          t: 'predict',
+          q: 'You run <code>docker run -it ubuntu bash</code>, create <code>/hello.txt</code>, exit, then run the same command again. Is the file there?',
+          a: 'No. The second command starts a new container with a new empty writable layer. The first container still exists (docker ps -a) with your file inside, but new containers always start from the clean image.'
+        },
+        {
+          t: 'concept', h: 'Ports and isolation',
+          html: `<p>A container has its own network namespace. A server listening on port 8000 inside is invisible outside until you <b>publish</b> it: <code>-p 8080:8000</code> means "host port 8080 → container port 8000".</p>
+<p>Inside the container, listen on <code>0.0.0.0</code>, not <code>127.0.0.1</code>: localhost inside the container is the container itself.</p>`
+        },
+        {
+          t: 'check',
+          q: 'Your FastAPI container runs with <code>-p 8000:8000</code>, but curl from the host gets "connection reset". Uvicorn logs "Running on http://127.0.0.1:8000". Fix?',
+          o: ['Start uvicorn with --host 0.0.0.0', 'Use -p 127.0.0.1:8000', 'Run the container as root', 'Expose port 80 instead'],
+          a: 0,
+          e: "127.0.0.1 inside the container only accepts connections from inside it. 0.0.0.0 listens on the container's network interface that Docker forwards to."
+        },
+        {
+          t: 'key',
+          items: [
+            'Image = read-only layers; container = image + a thin writable layer + a running process.',
+            'Containers are disposable: anything written inside is lost with the container.',
+            '-p HOST:CONTAINER publishes a port; servers must listen on 0.0.0.0.'
+          ]
+        },
+        {
+          t: 'mistake',
+          items: [
+            ['Storing uploads or models inside the container filesystem', 'Use a volume (Docker) or a PersistentVolume (Kubernetes).'],
+            ['"docker run" every time and wondering where containers pile up', 'Use --rm for throwaway runs; docker ps -a shows stopped containers.']
+          ]
+        }
+      ],
+      quiz: [
+        {
+          q: 'Image vs container:',
+          o: [
+            'they are the same thing with two names',
+            'image is template, container is running instance',
+            'container is template, image is running instance',
+            'image runs the app, container stores its data'
+          ],
+          a: 1, e: 'Template vs instance.'
+        },
+        {
+          q: 'Why do containers start faster than VMs?',
+          o: ['they use a smaller, faster CPU', 'no OS boot, just a process', 'their code is compiled ahead of time', 'images are always stored on SSD'],
+          a: 1, e: 'They reuse the running host kernel.'
+        }
+      ],
+      lab: {
+        title: 'First containers',
+        steps: [
+          {
+            min: 30,
+            t: 'Install Docker (in your terminal, then log out and back in so the docker group applies)',
+            c: 'curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER'
+          },
+          { t: 'Run nginx and open it', c: 'docker run -d -p 8080:80 --name web nginx && curl localhost:8080' },
+          { t: 'Look inside it', c: 'docker exec -it web bash -c "ps aux; cat /etc/os-release"' }
+        ]
+      },
+      videos: [{ l: 'Docker in 100 seconds / crash course', q: 'docker crash course beginners' }],
+      docs: [{ t: 'Docker get started', u: 'https://docs.docker.com/get-started/' }, { t: 'Rockcraft', u: 'https://documentation.ubuntu.com/rockcraft/' }]
+    },
+    {
+      id: 'c2', title: 'Writing great Dockerfiles for ML services', xp: 80, min: 35, diagram: 'dockerFlow',
+      body: `<pre>FROM python:3.12-slim AS base
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt   # cached layer!
+COPY src/ ./src
+RUN useradd -m appuser
+USER appuser                                          # never root
+EXPOSE 8000
+HEALTHCHECK CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"
+CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000"]</pre>
+<ul><li><b>Layer order matters</b>: copy requirements before code, so code edits don't reinstall torch.</li>
+<li><b>Multi-stage</b> builds: compile in one stage, copy only artifacts to a slim final stage.</li>
+<li><b>.dockerignore</b>: exclude datasets, .git, .venv, model checkpoints you mount instead.</li>
+<li>Tag with versions (<code>cvapi:0.3.1</code>), never rely on <code>latest</code> in K8s.</li></ul>`,
+      steps: [
+        {
+          t: 'concept', h: 'The build cache, and why order matters', d: 'cache',
+          html: `<p>Docker reuses a cached layer if the instruction <b>and everything before it</b> are unchanged. The first changed line invalidates every layer after it.</p>
+<p>So put what changes rarely (system packages, <code>requirements.txt</code>) first, and what changes often (your code) last. Editing <code>app.py</code> then only rebuilds the final small layer instead of reinstalling torch.</p>`
+        },
+        {
+          t: 'example', h: 'Fast rebuild vs slow rebuild',
+          code: `# BAD: any code change reinstalls all dependencies
+COPY . .
+RUN pip install -r requirements.txt
+
+# GOOD: dependencies cached until requirements.txt changes
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src/ ./src`,
+          out: `$ docker build -t cvapi:0.1.1 .    # after editing src/app.py
+ => CACHED [3/5] COPY requirements.txt .
+ => CACHED [4/5] RUN pip install --no-cache-dir -r requirements.txt
+ => [5/5] COPY src/ ./src                                   0.1s`
+        },
+        {
+          t: 'concept', h: 'Multi-stage builds: build fat, ship slim',
+          html: '<p>Compilers and build tools are needed to <i>build</i> wheels, not to <i>run</i> your app. A multi-stage Dockerfile builds in a first stage, then copies only the result into a clean, small final stage.</p>'
+        },
+        {
+          t: 'example', h: 'Two stages for a Python service',
+          code: `FROM python:3.12 AS build
+WORKDIR /w
+COPY requirements.txt .
+RUN pip wheel --wheel-dir /wheels -r requirements.txt
+
+FROM python:3.12-slim
+COPY --from=build /wheels /wheels
+RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels
+COPY src/ /app/src
+USER 1000
+CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000"]`,
+          note: 'The final image has no gcc, no build headers, no pip cache: smaller to pull and less to attack.'
+        },
+        {
+          t: 'predict',
+          q: 'You add <code>RUN apt-get update && apt-get install -y curl</code> as the very first line after FROM. You then change only <code>src/app.py</code>. Does the apt line run again?',
+          a: 'No. It is before the changed COPY, and its own text did not change, so it stays cached. Only layers from the first changed instruction onward rebuild.'
+        },
+        {
+          t: 'check',
+          q: 'Your image is 6 GB because <code>COPY . .</code> included a 5 GB datasets/ folder. Best fix?',
+          o: ['Add datasets/ to .dockerignore and mount data at runtime', 'Use docker build --squash', 'Compress the folder first', 'Use a bigger disk'],
+          a: 0,
+          e: '.dockerignore keeps it out of the build context entirely. Data belongs in a volume or object storage, not in the image.'
+        },
+        {
+          t: 'key',
+          items: [
+            'Order instructions from least to most frequently changing.',
+            'Multi-stage builds keep build tools out of the runtime image.',
+            'Run as a non-root USER, add .dockerignore, tag with versions.'
+          ]
+        },
+        {
+          t: 'mistake',
+          items: [
+            ['Using :latest in deployments', 'Pin a version tag (cvapi:0.3.1) so every node runs the same thing and rollbacks are possible.'],
+            ['Secrets in ENV lines of the Dockerfile', 'They end up in the image history. Inject them at runtime (env vars, Kubernetes Secrets).']
+          ]
+        }
+      ],
+      quiz: [
+        {
+          q: 'Why COPY requirements.txt before the source code?',
+          o: [
+            'Docker copies files alphabetically, so order is required',
+            'Layer caching: deps rebuild only when requirements change',
+            'Security: requirements must be scanned before source',
+            'Smaller image: the source layer compresses better'
+          ],
+          a: 1, e: 'Docker caches unchanged layers.'
+        },
+        {
+          q: 'Running as root in a container is…',
+          o: [
+            'fine; containers are fully isolated',
+            'a security risk; add USER',
+            'required to bind to any port',
+            'faster, since there are no permission checks'
+          ],
+          a: 1, e: 'Use a non-root user.'
+        }
+      ],
+      lab: {
+        title: 'Containerise your YOLO/FastAPI inference API',
+        steps: [
+          { min: 25, t: 'Write the Dockerfile above for your service', c: '' },
+          { min: 15, t: 'Build and check image size', c: 'docker build -t cvapi:0.1.0 . && docker images cvapi' },
+          { min: 10, t: 'Run it and hit /health', c: 'docker run -p 8000:8000 cvapi:0.1.0' },
+          {
+            min: 20, t: 'Push to GitHub Container Registry',
+            c: 'docker tag cvapi:0.1.0 ghcr.io/<you>/cvapi:0.1.0 && docker push ghcr.io/<you>/cvapi:0.1.0'
+          }
+        ]
+      },
+      videos: [{ l: 'Dockerfile best practices', q: 'dockerfile best practices multi stage python' }],
+      docs: [{ t: 'Dockerfile best practices', u: 'https://docs.docker.com/build/building/best-practices/' }]
+    },
+    {
+      id: 'c3', title: 'Volumes, networks & docker compose', xp: 60, min: 25,
+      body: `<p>Containers are disposable; data must live outside them.</p>
+<pre>services:
+  api:
+    image: cvapi:0.1.0
+    ports: ["8000:8000"]
+    environment: { MLFLOW_TRACKING_URI: http://mlflow:5000 }
+    depends_on: [mlflow]
+  mlflow:
+    image: ghcr.io/mlflow/mlflow
+    command: mlflow server --host 0.0.0.0
+    volumes: ["mlruns:/mlruns"]
+volumes: { mlruns: {} }</pre>
+<p>Services reach each other by name (<code>http://mlflow:5000</code>) thanks to the compose network's DNS. Kubernetes Services do the same thing at cluster scale.</p>`,
+      steps: [
+        {
+          t: 'concept', h: 'Two ways to keep data', d: 'volumes',
+          html: `<ul><li><b>Named volume</b> (<code>mlruns:/mlruns</code>): Docker manages the storage. Best for databases and app data.</li><li><b>Bind mount</b> (<code>./data:/data</code>): a folder from your machine appears inside the container. Best for development and datasets you already have.</li></ul>
+<p>Both survive <code>docker rm</code>. The container is disposable; the volume is not.</p>`
+        },
+        {
+          t: 'example', h: 'Data survives a container',
+          code: `docker volume create notes
+docker run --rm -v notes:/data alpine sh -c 'echo hello > /data/a.txt'
+docker run --rm -v notes:/data alpine cat /data/a.txt`,
+          out: 'hello',
+          note: 'Two different containers, same volume. The first one was deleted (--rm) but the file stayed.'
+        },
+        {
+          t: 'concept', h: 'Container networking and DNS',
+          html: `<p>Compose creates a private network for your services and a built-in DNS: each service is reachable by its <b>service name</b>. From <code>api</code>, MLflow is just <code>http://mlflow:5000</code>.</p>
+<p>Only ports listed under <code>ports:</code> are reachable from your laptop. Service-to-service traffic doesn't need published ports at all.</p>`
+        },
+        {
+          t: 'predict',
+          q: 'In compose, the api calls <code>http://localhost:5000</code> to reach MLflow. What happens?',
+          a: 'Connection refused. Inside the api container, localhost is the api container itself. Use the service name: http://mlflow:5000. Kubernetes works the same way with Service names.'
+        },
+        {
+          t: 'check',
+          q: 'You run <code>docker compose down -v</code>. What happens to the mlruns named volume?',
+          o: ['It is deleted with the containers', 'It is kept', 'It is backed up automatically', 'It moves to the host folder'],
+          a: 0, e: 'The -v flag also removes named volumes. Plain "docker compose down" keeps them.'
+        },
+        {
+          t: 'key',
+          items: [
+            'Volumes and bind mounts keep data outside disposable containers.',
+            'Compose services find each other by name through built-in DNS.',
+            'Only publish ports you need to reach from outside.'
+          ]
+        },
+        {
+          t: 'mistake',
+          items: [
+            ['Using localhost between containers', 'Use the service name; each container has its own localhost.'],
+            [
+              'depends_on means "wait until ready"',
+              'It only orders startup. Add a healthcheck with condition: service_healthy, or retry in your app.'
+            ]
+          ]
+        }
+      ],
+      quiz: [
+        {
+          q: 'How does api reach mlflow in compose?', o: ['localhost:5000', 'http://mlflow:5000', 'public IP', 'it cannot'], a: 1,
+          e: 'Service name DNS.'
+        }
+      ],
+      lab: {
+        title: 'API + MLflow with compose',
+        steps: [{ min: 30, t: 'Write the compose file and docker compose up', c: 'docker compose up -d && docker compose ps' }]
+      },
+      videos: [{ l: 'Docker compose tutorial', q: 'docker compose tutorial' }],
+      docs: [{ t: 'Compose docs', u: 'https://docs.docker.com/compose/' }]
+    }
+  ],
+  boss: [
+    { q: 'Best tag to deploy to Kubernetes:', o: ['cvapi:latest', 'cvapi:0.3.1', 'cvapi:dev', 'cvapi:stable'], a: 1, e: 'Immutable versioned tags.' },
+    { q: 'Data that must survive container restarts goes in…', o: ['the image', 'a volume', '/tmp', 'env vars'], a: 1, e: 'Volumes.' },
+    {
+      q: 'Canonical tool to build Ubuntu-based OCI images:', o: ['Snapcraft', 'Rockcraft', 'Charmcraft', 'Packer'], a: 1,
+      e: 'Rockcraft builds "rocks".'
+    }
+  ]
+};
