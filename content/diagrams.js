@@ -124,7 +124,7 @@ export default {
     box(290, 70, 110, 60, 'Commit', 'var(--py)', '+ tests') + arrow(400, 100, 430, 100) +
     box(430, 70, 110, 60, 'Pull Request', 'var(--acc)') + arrow(540, 100, 570, 100) +
     box(570, 70, 90, 60, 'CI + review', 'var(--ml)') + arrow(660, 100, 680, 100) +
-    box(680, 70, 90, 60, 'Merged 🎉', 'var(--ok)')),
+    box(680, 70, 90, 60, 'Merged', 'var(--ok)')),
 
   rollout: svg(760, 220,
     `<text x="20" y="25" font-size="13" style="fill:var(--mut)">RollingUpdate (maxSurge=1, maxUnavailable=0)</text>` +
@@ -171,7 +171,7 @@ export default {
     box(40, 115, 300, 50, 'shared libraries (libssl, python3…)', 'var(--mut)') + arrow(110, 90, 110, 115) + arrow(270, 90, 270, 115) +
     note(190, 200, 'small, fast · one upgrade can affect others') +
     zone(400, 10, 340, 230, 'snap', 'var(--acc)') + box(420, 45, 140, 120, 'app A', 'var(--py)', '+ its own libs') + box(580, 45, 140, 120, 'app B', 'var(--py)', '+ its own libs') +
-    note(570, 200, 'self-contained · confined · auto-updates') + note(570, 220, 'channels: 1.31/stable, latest/edge')),
+    note(570, 200, 'self-contained · confined · auto-updates') + note(570, 220, 'channels: 1.35/stable, latest/edge')),
 
   venv: svg(760, 230,
     box(280, 15, 200, 50, 'System Python', 'var(--mut)', '/usr/bin/python3 (Ubuntu\'s)') +
@@ -204,7 +204,7 @@ export default {
     box(160, 50, 140, 60, 'Fresh runner', 'var(--mut)', 'ubuntu-24.04') + arrow(300, 80, 330, 80) +
     box(330, 50, 120, 60, 'tox -e lint', 'var(--k8s)') + arrow(450, 80, 480, 80) +
     box(480, 50, 120, 60, 'tox -e unit', 'var(--k8s)') + arrow(600, 80, 630, 80) +
-    box(630, 50, 140, 60, '✔ / ❌ on PR', 'var(--ok)', 'merge gate') +
+    box(630, 50, 140, 60, 'pass or fail', 'var(--ok)', 'merge gate') +
     note(390, 145, 'Integration tests (deploy to MicroK8s) usually run as a later job')),
 
   layers: svg(760, 270,
@@ -221,7 +221,7 @@ export default {
     note(380, 240, 'The first changed instruction invalidates every layer after it')),
 
   volumes: svg(760, 230,
-    box(30, 30, 200, 70, 'container v1', 'var(--k8s)', 'deleted ✝') + box(30, 130, 200, 70, 'container v2', 'var(--k8s)', 'new') +
+    box(30, 30, 200, 70, 'container v1', 'var(--k8s)', 'deleted') + box(30, 130, 200, 70, 'container v2', 'var(--k8s)', 'new') +
     arrow(230, 65, 320, 105) + arrow(230, 165, 320, 125) +
     box(320, 80, 180, 70, 'volume: mlruns', 'var(--ml)', 'Docker-managed') +
     box(560, 30, 180, 70, 'bind mount', 'var(--py)', './data → /data') + box(560, 130, 180, 70, 'your laptop folder', 'var(--mut)', 'edit files live') + arrow(650, 100, 650, 130) +
@@ -327,11 +327,11 @@ export default {
   concurrency: svg(780, 270,
     zone(10, 10, 245, 250, 'Threads', 'var(--k8s)') + zone(267, 10, 245, 250, 'Processes', 'var(--ml)') + zone(524, 10, 245, 250, 'asyncio', 'var(--ok)') +
     box(30, 45, 205, 44, 'one process, one GIL', 'var(--k8s)') + chip(30, 105, 95, 'T1 runs', 'var(--k8s)') + chip(140, 105, 95, 'T2 waits', 'var(--mut)') +
-    note(132, 160, 'only one thread runs Python', 'middle') + note(132, 178, 'bytecode at a time') + note(132, 220, '✅ I/O-bound (HTTP, disk)', 'middle', 'var(--tx)') +
+    note(132, 160, 'only one thread runs Python', 'middle') + note(132, 178, 'bytecode at a time') + note(132, 220, 'I/O-bound (HTTP, disk)', 'middle', 'var(--tx)') +
     box(287, 45, 95, 44, 'P1 + GIL', 'var(--ml)') + box(397, 45, 95, 44, 'P2 + GIL', 'var(--ml)') + note(390, 125, 'each process has its own', 'middle') + note(390, 143, 'interpreter: true parallelism') +
-    note(390, 178, 'cost: memory + pickling data') + note(390, 220, '✅ CPU-bound (resize, math)', 'middle', 'var(--tx)') +
+    note(390, 178, 'cost: memory + pickling data') + note(390, 220, 'CPU-bound (resize, math)', 'middle', 'var(--tx)') +
     box(544, 45, 205, 44, 'one thread, event loop', 'var(--ok)') + note(646, 125, 'tasks pause at every await', 'middle') + note(646, 143, 'and let others run') +
-    note(646, 178, 'thousands of open connections') + note(646, 220, '✅ many slow network calls', 'middle', 'var(--tx)')),
+    note(646, 178, 'thousands of open connections') + note(646, 220, 'many slow network calls', 'middle', 'var(--tx)')),
 
   grpcFlow: svg(780, 250,
     box(290, 10, 200, 50, 'detect.proto', 'var(--acc)', 'the contract') + arrow(390, 60, 390, 90, 'protoc') +

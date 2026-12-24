@@ -1,25 +1,25 @@
 // Linux: how Ubuntu is layered, the shell, services and packages.
 export default {
-  id: 'linux', icon: '🐧', title: 'Ubuntu & Linux Foundations', req: 'Experience with Linux (Debian or Ubuntu preferred)',
+  id: 'linux', title: 'Ubuntu & Linux Foundations', req: 'Experience with Linux (Debian or Ubuntu preferred)',
   intro: 'Kubernetes is "Linux processes, orchestrated". If Linux feels natural, Kubernetes stops feeling like magic.',
   lessons: [
     {
       id: 'l1', title: 'How Linux is layered (and why containers exist)', xp: 60, min: 20, diagram: 'linuxStack',
       body: `<p>A Linux system is layers: the <b>kernel</b> manages hardware, memory and processes; <b>user space</b> (shell, systemd, apt) sits on top; your apps sit on top of that.</p>
-<div class="analogy">🏢 <b>Analogy:</b> the kernel is the building manager. Every process is a tenant who must ask the manager for space (memory), electricity (CPU) and doors (files, network).</div>
+<div class="analogy"><b>Analogy:</b> the kernel is the building manager. Every process is a tenant who must ask the manager for space (memory), electricity (CPU) and doors (files, network).</div>
 <p>Two kernel features matter enormously for this job:</p>
 <ul><li><b>Namespaces</b>: give a process its own private view (own PID 1, own network, own filesystem root).</li>
 <li><b>cgroups</b>: limit how much CPU/RAM a group of processes may use.</li></ul>
-<div class="callout job">🎯 <b>For Canonical:</b> a container is just a normal Linux process in namespaces + cgroups. Say this in an interview and you will sound like you understand the stack "from kernel to application layer", which is literally in the job description.</div>`,
+<div class="callout job"><b>For Canonical:</b> a container is just a normal Linux process in namespaces + cgroups. Say this in an interview and you will sound like you understand the stack "from kernel to application layer", which is literally in the job description.</div>`,
       steps: [
         {
           t: 'concept', h: 'What "the kernel" actually does', d: 'syscall',
           html: `<p>Your Python program can't touch the disk, the network card or RAM directly. Every time it opens a file or sends a request, it asks the kernel with a <b>system call</b> (syscall).</p>
-<div class="analogy">🏦 <b>Analogy:</b> a bank. You (the program) never walk into the vault. You fill a form at the counter (<code>open()</code>, <code>read()</code>, <code>socket()</code>) and the clerk (the kernel) does it for you, after checking you're allowed.</div>
+<div class="analogy"><b>Analogy:</b> a bank. You (the program) never walk into the vault. You fill a form at the counter (<code>open()</code>, <code>read()</code>, <code>socket()</code>) and the clerk (the kernel) does it for you, after checking you're allowed.</div>
 <p>This is why the kernel can isolate things: it sees every request, so it can lie to a process about what exists.</p>`
         },
         {
-          t: 'example', h: 'See the syscalls of a real command',
+          t: 'example', run: true, h: 'See the syscalls of a real command',
           html: '<p><code>strace</code> prints every syscall a program makes. Try it in your terminal (install it with <code>sudo apt install strace</code> if missing):</p>',
           code: 'strace -e trace=openat,read,write cat /etc/hostname',
           out: `openat(AT_FDCWD, "/etc/hostname", O_RDONLY) = 3
@@ -52,7 +52,7 @@ root    8  0.0  0.0 ps aux`,
         {
           t: 'concept', h: 'cgroups: a budget for resources',
           html: `<p>Namespaces control what a process can <b>see</b>. <b>cgroups</b> (control groups) control how much it can <b>use</b>: CPU time, memory, disk I/O, number of processes.</p>
-<div class="analogy">📱 <b>Analogy:</b> a mobile data plan. You can browse anything (namespaces decide which sites exist for you), but after 2&nbsp;GB you're cut off (cgroups).</div>
+<div class="analogy"><b>Analogy:</b> a mobile data plan. You can browse anything (namespaces decide which sites exist for you), but after 2&nbsp;GB you're cut off (cgroups).</div>
 <p>When a Kubernetes pod is <b>OOMKilled</b>, that's the memory cgroup enforcing the limit you wrote in the YAML.</p>`
         },
         {
@@ -99,6 +99,21 @@ root    8  0.0  0.0 ps aux`,
         {
           q: 'Which layer talks directly to hardware?', o: ['bash', 'systemd', 'The kernel', 'apt'], a: 2,
           e: 'Only the kernel touches hardware; everything else goes through system calls.'
+        },
+        {
+          q: '<code>uname -r</code> prints 6.8 on the host. What does it print inside a Debian container on that host?',
+          o: [
+            'The kernel version of Debian',
+            'Nothing: containers have no kernel tools',
+            'The version of the Docker engine',
+            '6.8, the kernel of the host'
+          ], a: 3,
+          e: 'A container brings its own files and programs, but every process on the machine uses the one host kernel.'
+        },
+        {
+          q: 'A container gets its own IP address and its own port 80. Which kernel feature does that?',
+          o: ['The network namespace', 'The memory cgroup', 'The mount namespace', 'A second kernel module'], a: 0,
+          e: 'Namespaces decide what a process sees. The network one gives it its own interfaces, addresses and ports.'
         }
       ],
       lab: {
@@ -149,8 +164,8 @@ ps aux · top/htop · kill -9 PID · df -h · free -h · du -sh *
 curl -s http://localhost:8000/health · ss -tlnp  (who listens on which port)
 journalctl -u myservice -f  (follow service logs)</pre>
 <p><b>Permissions</b> <code>rwxr-xr--</code> = owner can read/write/execute, group read/execute, others read. In numbers: r=4 w=2 x=1 → 754.</p>
-<div class="analogy">🔑 Pipes <code>|</code> are conveyor belts: <code>ps aux | grep python | wc -l</code> = list processes → keep the python ones → count them.</div>
-<div class="callout tip">💡 Debugging in Kubernetes is the same skills inside a pod: <code>kubectl exec -it pod -- bash</code> then <code>ps</code>, <code>curl</code>, <code>cat</code>, <code>env</code>.</div>`,
+<div class="analogy">Pipes <code>|</code> are conveyor belts: <code>ps aux | grep python | wc -l</code> = list processes → keep the python ones → count them.</div>
+<div class="callout tip">Debugging in Kubernetes is the same skills inside a pod: <code>kubectl exec -it pod -- bash</code> then <code>ps</code>, <code>curl</code>, <code>cat</code>, <code>env</code>.</div>`,
       steps: [
         {
           t: 'concept', h: 'Everything is a file, and every file has an owner', d: 'perms',
@@ -159,14 +174,14 @@ journalctl -u myservice -f  (follow service logs)</pre>
 <p>As numbers: r=4, w=2, x=1, added per group. <code>rwx</code>=7, <code>r-x</code>=5, <code>r--</code>=4, so this file is <b>754</b>.</p>`
         },
         {
-          t: 'example', h: 'Fix a "Permission denied" script',
+          t: 'example', run: true, h: 'Fix a "Permission denied" script',
           code: `echo 'echo hello from script' > hi.sh
 ./hi.sh
 ls -l hi.sh
 chmod u+x hi.sh
 ./hi.sh`,
           out: `bash: ./hi.sh: Permission denied
--rw-r--r-- 1 oussema oussema 23 Oct 20 10:00 hi.sh
+-rw-r--r-- 1 you you 23 Oct 20 10:00 hi.sh
 hello from script`,
           note: 'The file had no <code>x</code> bit. <code>chmod u+x</code> adds execute for the owner (u). You will do exactly this for entrypoint scripts in Docker images.'
         },
@@ -236,7 +251,17 @@ gone`,
         },
         {
           q: 'How do you follow logs of a systemd service named api?', o: ['tail api', 'journalctl -u api -f', 'systemctl logs api', 'cat /var/api'],
-          a: 1, e: 'journalctl -u <unit> -f streams logs.'
+          a: 1, e: 'journalctl -u &lt;unit&gt; -f streams logs.'
+        },
+        {
+          q: '<code>./run.sh</code> answers "Permission denied", but <code>bash run.sh</code> works. What is missing?',
+          o: [
+            'The read bit on the file',
+            'A sudo in front of it',
+            'The execute bit on the file',
+            'The .sh extension in PATH'
+          ], a: 2,
+          e: '<code>chmod u+x run.sh</code>. With bash in front, bash only has to read the file.'
         }
       ],
       lab: {
@@ -279,7 +304,7 @@ gone`,
 <pre>sudo apt install -y git jq        # .deb packages
 snap find microk8s ; sudo snap install microk8s --classic
 snap list ; snap info juju ; sudo snap refresh
-# channels: latest/stable, 1.31/stable, edge…  →  --channel=1.31/stable</pre>
+# channels: latest/stable, 1.35/stable, edge…  →  --channel=1.35/stable</pre>
 <p><b>systemd</b> runs services. A unit file turns your Python API into a real service:</p>
 <pre>[Unit]
 Description=My FastAPI
@@ -288,25 +313,25 @@ ExecStart=/usr/bin/python3 -m uvicorn app:app --port 8000
 Restart=always
 [Install]
 WantedBy=multi-user.target</pre>
-<div class="analogy">🔁 <code>Restart=always</code> is a tiny version of Kubernetes self-healing: if the process dies, restart it. Kubernetes does that across many machines.</div>`,
+<div class="analogy"><code>Restart=always</code> is a tiny version of Kubernetes self-healing: if the process dies, restart it. Kubernetes does that across many machines.</div>`,
       steps: [
         {
           t: 'concept', h: 'apt vs snap in one picture', d: 'aptSnap',
           html: `<p><b>apt</b> installs <code>.deb</code> packages that share system libraries. Small and fast, but one app's upgrade can need a library another app doesn't like.</p>
-<p><b>snap</b> bundles the app with its own libraries, runs it confined, and updates it automatically from a <b>channel</b> (<code>1.31/stable</code>, <code>latest/edge</code>…).</p>
-<div class="analogy">🍱 <b>Analogy:</b> apt is a shared kitchen (everyone uses the same pans). A snap is a bento box: everything it needs is inside, sealed.</div>`
+<p><b>snap</b> bundles the app with its own libraries, runs it confined, and updates it automatically from a <b>channel</b> (<code>1.35/stable</code>, <code>latest/edge</code>…).</p>
+<div class="analogy"><b>Analogy:</b> apt is a shared kitchen (everyone uses the same pans). A snap is a bento box: everything it needs is inside, sealed.</div>`
         },
         {
           t: 'example', h: 'Pin MicroK8s to a Kubernetes version',
           code: `snap info microk8s | grep -A3 channels
-sudo snap install microk8s --classic --channel=1.31/stable
+sudo snap install microk8s --classic --channel=1.35/stable
 snap list microk8s`,
           out: `channels:
-  1.32/stable: v1.32.1  2026-09-30
-  1.31/stable: v1.31.5  2026-09-12
+  1.36/stable: v1.36.1  2026-09-30
+  1.35/stable: v1.35.4  2026-09-12
 Name      Version  Rev   Tracking     Publisher
-microk8s  v1.31.5  7600  1.31/stable  canonical✓`,
-          note: 'The channel decides what auto-updates bring you. Staying on <code>1.31/stable</code> means you get 1.31 bug fixes but never a surprise jump to 1.32.'
+microk8s  v1.35.4  7600  1.35/stable  canonical✓`,
+          note: 'The channel decides what auto-updates bring you. Staying on <code>1.35/stable</code> means you get 1.35 bug fixes but never a surprise jump to 1.36.'
         },
         {
           t: 'concept', h: 'systemd: the supervisor of your machine',
@@ -321,9 +346,9 @@ microk8s  v1.31.5  7600  1.31/stable  canonical✓`,
 Description=CV API
 After=network.target
 [Service]
-User=oussema
-WorkingDirectory=/home/oussema/cvapi
-ExecStart=/home/oussema/cvapi/.venv/bin/uvicorn app:app --port 8000
+User=you
+WorkingDirectory=/home/you/cvapi
+ExecStart=/home/you/cvapi/.venv/bin/uvicorn app:app --port 8000
 Restart=always
 [Install]
 WantedBy=multi-user.target
@@ -391,6 +416,16 @@ systemctl status cvapi --no-pager | head -3`,
             'is ignored unless the unit is enabled'
           ],
           a: 1, e: 'systemd supervises and restarts it.'
+        },
+        {
+          q: 'A service should start at every boot and also right now. Which command does both?',
+          o: [
+            '<code>systemctl start api</code>',
+            '<code>systemctl enable --now api</code>',
+            '<code>systemctl daemon-reload</code>',
+            '<code>systemctl restart --boot api</code>'
+          ], a: 1,
+          e: '<code>enable</code> is for the next boots, <code>start</code> is for now, and <code>--now</code> does both at once.'
         }
       ],
       lab: {
@@ -475,6 +510,21 @@ WantedBy=multi-user.target`
       a: 1, e: 'Juju ships as a snap.'
     },
     { q: 'Which limits RAM of a process group?', o: ['namespaces', 'cgroups', 'chmod', 'apt'], a: 1, e: 'cgroups = resource limits.' },
-    { q: 'Numeric permission for rwxr-x---', o: ['750', '755', '640', '770'], a: 0, e: '7,5,0' }
+    { q: 'Numeric permission for rwxr-x---', o: ['750', '755', '640', '770'], a: 0, e: '7,5,0' },
+    {
+      q: '<code>ps aux | grep api | wc -l</code>: what does | do?',
+      o: [
+        'Runs the commands on different CPUs',
+        'Writes the output to a file',
+        'Runs the second one only if the first fails',
+        'Sends the output of one command into the next'
+      ], a: 3,
+      e: 'Small tools, connected: that is the idea of the shell.'
+    },
+    {
+      q: 'A process ignores SIGTERM. What does <code>kill -9</code> do?',
+      o: ['The kernel ends it at once', 'Asks it again, more loudly', 'Restarts it', 'Lowers its priority'], a: 0,
+      e: 'SIGKILL cannot be caught, so there is no cleanup either. Try SIGTERM first.'
+    }
   ]
 };

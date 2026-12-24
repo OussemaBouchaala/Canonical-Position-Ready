@@ -1,6 +1,6 @@
 // Production Python: packaging, tests, typed async APIs, CI.
 export default {
-  id: 'python', icon: '🐍', title: 'Production Python', req: 'Professional/academic software delivery using Python · software quality & testing',
+  id: 'python', title: 'Production Python', req: 'Professional/academic software delivery using Python · software quality & testing',
   intro: 'You already write Python. This track turns "it works on my laptop" into code Canonical would merge: tested, typed, packaged, linted.',
   lessons: [
     {
@@ -16,23 +16,23 @@ export default {
 <pre>python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"      # editable install
 # or the modern way:  uv venv && uv pip install -e ".[dev]"</pre>
-<div class="callout job">🎯 Charm repos at github.com/canonical use <code>tox -e lint</code>, <code>tox -e unit</code>, <code>tox -e integration</code>. Open one and read its tox.ini; you will recognise this pattern on day one.</div>`,
+<div class="callout job">Charm repos at github.com/canonical use <code>tox -e lint</code>, <code>tox -e unit</code>, <code>tox -e integration</code>. Open one and read its tox.ini; you will recognise this pattern on day one.</div>`,
       steps: [
         {
           t: 'concept', h: 'Why virtual environments exist', d: 'venv',
           html: `<p>Project A needs <code>numpy 1.26</code>, project B needs <code>numpy 2.1</code>. Install both globally and one breaks. A <b>virtual environment</b> is a folder with its own Python and its own <code>site-packages</code>, one per project.</p>
-<div class="analogy">🧰 <b>Analogy:</b> each project gets its own toolbox instead of everybody sharing one drawer.</div>
+<div class="analogy"><b>Analogy:</b> each project gets its own toolbox instead of everybody sharing one drawer.</div>
 <p><code>source .venv/bin/activate</code> just puts <code>.venv/bin</code> first in your <code>PATH</code>, so <code>python</code> and <code>pip</code> mean the project's copies.</p>`
         },
         {
-          t: 'example', h: 'Prove which Python you are using',
+          t: 'example', run: true, h: 'Prove which Python you are using',
           code: `python3 -m venv .venv
 which python3
 source .venv/bin/activate
 which python
 pip install requests && pip list | head -4`,
           out: `/usr/bin/python3
-/home/oussema/my-tool/.venv/bin/python
+/home/you/my-tool/.venv/bin/python
 Package    Version
 ---------- -------
 certifi    2026.8.30
@@ -70,7 +70,7 @@ line-length = 99`,
         },
         {
           t: 'check', q: 'Where should "pytest" be listed for a library you publish?',
-          o: ['In a dev extra (optional dependency)', 'In the main dependencies', 'Only in README.md', 'In requirements.txt for users'],
+          o: ['In a dev extra (optional dependency)', 'In the main dependencies', 'Only in README.md', 'In requirements.txt, so that all users get it'],
           a: 0,
           e: `Users of your library don't need pytest. Put it in an optional "dev" (or "test") group so only contributors install it.`
         },
@@ -95,7 +95,7 @@ line-length = 99`,
         {
           q: 'Why "src/" layout?',
           o: [
-            'Python imports modules faster from a src/ folder',
+            'Python finds and imports modules faster when they are in a src/ folder',
             'Tests run against the installed package, not random local files',
             'pip refuses to build packages without src/',
             'It keeps the wheel smaller by excluding tests'
@@ -111,6 +111,26 @@ line-length = 99`,
             'export: writes the package to a wheel file'
           ],
           a: 1, e: 'Editable/development install.'
+        },
+        {
+          q: 'On Ubuntu 24.04, <code>pip install httpx</code> outside a virtual environment fails with "externally-managed-environment". What do you do?',
+          o: [
+            'Run it again with sudo',
+            'Add --break-system-packages',
+            'Remove the system Python first',
+            'Create a venv and install it there'
+          ], a: 3,
+          e: 'Ubuntu protects the Python its own tools need. A venv per project keeps both sides safe.'
+        },
+        {
+          q: 'Where do the name, version and dependencies of a modern Python package live?',
+          o: [
+            '<code>pyproject.toml</code>',
+            '<code>requirements.txt</code>',
+            '<code>__init__.py</code>',
+            '<code>MANIFEST.in</code>'
+          ], a: 0,
+          e: 'pip, build and the linters all read this one file.'
         }
       ],
       lab: {
@@ -217,7 +237,7 @@ def test_model_loader(monkeypatch):
     monkeypatch.setattr("my_tool.io.download", lambda url: b"fake")
     ...</pre>
 <pre>pytest -q --cov=my_tool --cov-report=term-missing</pre>
-<div class="analogy">🧪 Unit test = checking one Lego brick. Integration test = checking the castle stands up. Charms have both: unit tests with <code>ops.testing</code>, integration tests deploying to a real MicroK8s.</div>`,
+<div class="analogy">Unit test = checking one Lego brick. Integration test = checking the castle stands up. Charms have both: unit tests with <code>ops.testing</code>, integration tests deploying to a real MicroK8s.</div>`,
       steps: [
         {
           t: 'concept', h: 'The shape of every good test', d: 'aaa',
@@ -254,7 +274,7 @@ def test_iou_half_overlap():
           t: 'concept', h: 'Mocks: replace the slow or unpredictable part',
           html: `<p>A unit test must be fast and give the same result every time. Network calls, clocks, GPUs and random numbers break that.</p>
 <p><code>monkeypatch</code> (pytest) swaps a function for a fake during one test, then restores it automatically.</p>
-<div class="analogy">🎬 <b>Analogy:</b> a stunt double. The scene (your logic) is filmed for real; the dangerous part (the network) is played by a double.</div>`
+<div class="analogy"><b>Analogy:</b> a stunt double. The scene (your logic) is filmed for real; the dangerous part (the network) is played by a double.</div>`
         },
         {
           t: 'example', h: 'Fake a model download',
@@ -275,7 +295,7 @@ def test_load_model_counts_bytes(monkeypatch):
           t: 'check', q: 'Coverage says 100% but users still hit a bug. Most likely reason?',
           o: [
             'Lines ran, but no test asserted the case that breaks',
-            'Coverage tools are always wrong',
+            'Coverage counts comments and empty lines as tested code',
             'The tests ran too fast',
             'pytest skipped the file'
           ],
@@ -309,6 +329,26 @@ def test_load_model_counts_bytes(monkeypatch):
           q: 'A test that calls a real external API is…',
           o: ['the ideal unit test: most realistic', 'flaky; mock it in unit tests', 'required for proper test coverage', 'fine as long as it runs fast'],
           a: 1, e: 'Mock I/O in unit tests; keep real calls for integration tests.'
+        },
+        {
+          q: 'Ten tests need the same temporary database. The clean way in pytest is…',
+          o: [
+            'a global variable at the top of the file',
+            'copying the setup into each test',
+            'a fixture that yields the database',
+            'one long test that checks everything'
+          ], a: 2,
+          e: 'The code before <code>yield</code> prepares it and the code after cleans up, even when the test fails.'
+        },
+        {
+          q: 'You fix a bug that users reported. Which test do you write, and when?',
+          o: [
+            'One that passes, after the release',
+            'One that fails now, before the fix',
+            'None: the fix is the proof',
+            'A test of the whole application'
+          ], a: 1,
+          e: 'Seeing it fail first proves that the test really catches this bug.'
         }
       ],
       lab: {
@@ -369,29 +409,41 @@ Found 1 error in 1 file (checked 1 source file)`,
         },
         {
           t: 'example', h: 'A typed endpoint plus Kubernetes-ready health checks',
-          code: `from fastapi import FastAPI
+          code: `from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-app = FastAPI()
 model = None
 
 class PredictIn(BaseModel):
     image_url: str
     min_score: float = Field(0.5, ge=0, le=1)
 
-@app.on_event("startup")
-def load():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global model
-    model = "yolo-weights"  # slow in real life
+    model = "yolo-weights"      # before yield: startup, slow in real life
+    yield                       # the app answers requests from here on
+
+app = FastAPI(lifespan=lifespan)
 
 @app.get("/health")
-def health(): return {"ok": True}           # process alive
+def health() -> dict:           # the process is alive
+    return {"ok": True}
 
 @app.get("/ready")
-def ready():
-    return {"ready": model is not None}     # model loaded`,
+def ready() -> dict:            # the model is loaded
+    if model is None:
+        raise HTTPException(503, "loading the model")
+    return {"ready": True}
+
+@app.post("/predict")
+def predict(req: PredictIn) -> dict:
+    return {"label": "cow", "min_score": req.min_score}`,
           out: `$ curl -X POST localhost:8000/predict -d '{"image_url":"x","min_score":3}' -H 'content-type: application/json'
-{"detail":[{"type":"less_than_equal","loc":["body","min_score"],"msg":"Input should be less than or equal to 1"}]}`
+{"detail":[{"type":"less_than_equal","loc":["body","min_score"],"msg":"Input should be less than or equal to 1",…}]}`,
+          note: 'The bad value never reaches your function. While the model loads, <code>/ready</code> answers 503, so Kubernetes sends no traffic yet.'
         },
         {
           t: 'concept', h: 'async: waiting without blocking',
@@ -403,7 +455,7 @@ def ready():
           q: 'You put a 2-second YOLO inference inside an <code>async def</code> endpoint without awaiting anything. What happens under load?',
           o: [
             'Every other request waits: the event loop is blocked',
-            'Requests run in parallel automatically',
+            'Other requests go on in parallel, as async is made for this',
             'FastAPI converts it to a GPU task',
             'Nothing, async is always faster'
           ],
@@ -437,6 +489,31 @@ def ready():
             'So clients can check their auth token'
           ],
           a: 1, e: 'readinessProbe hits it; until it passes, the pod gets no traffic.'
+        },
+        {
+          q: 'The client sends <code>min_score: 3</code>, but the model says <code>Field(ge=0, le=1)</code>. What does FastAPI answer?',
+          o: [
+            '200, with min_score cut to 1',
+            '500, with a Python traceback',
+            '404, because the route does not match',
+            '422, with the field and the reason'
+          ], a: 3,
+          e: 'pydantic checks the body before your function runs, so your code only ever sees valid data.'
+        },
+        {
+          q: 'The model takes 40 s to load. What should <code>/ready</code> return during that time?',
+          o: ['503', '200 with {"ready": false}', '404', '301 to /health'], a: 0,
+          e: 'Kubernetes only looks at the status code. A 200 with "false" in the body counts as ready.'
+        },
+        {
+          q: '<code>def find(id: int) -> User | None</code>. What will mypy complain about?',
+          o: [
+            'Calling it with a number instead of a User object',
+            'The missing docstring',
+            'Using the result without checking for None',
+            'Returning a User object'
+          ], a: 2,
+          e: 'The hint says None is possible, so the caller has to handle it. This catches a whole class of bugs.'
         }
       ],
       lab: {
@@ -470,8 +547,8 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install tox
       - run: tox -e lint,unit</pre>
@@ -499,7 +576,7 @@ e0f1a22 Add IoU metric`,
         },
         {
           t: 'concept', h: 'CI: a robot that runs your checks on every push', d: 'ciFlow',
-          html: `<p>GitHub Actions reads <code>.github/workflows/*.yml</code>. On each push or PR it starts a fresh Ubuntu machine, checks out your code and runs your steps. A red ❌ blocks the merge until you fix it.</p>
+          html: `<p>GitHub Actions reads <code>.github/workflows/*.yml</code>. On each push or PR it starts a fresh Ubuntu machine, checks out your code and runs your steps. A red cross blocks the merge until you fix it.</p>
 <p>Canonical repos typically run <code>tox -e lint</code>, <code>tox -e unit</code>, then integration tests that deploy charms to a real MicroK8s inside CI.</p>`
         },
         {
@@ -509,7 +586,7 @@ e0f1a22 Add IoU metric`,
         },
         {
           t: 'check', q: 'Which commit message follows the convention used in most Canonical repos?',
-          o: ['Fix crash when model path is empty', 'fixed stuff', 'WIP', 'Changes to charm.py and tests'],
+          o: ['Fix crash when model path is empty', 'fixed stuff', 'WIP', 'Changes to charm.py and tests after review'],
           a: 0, e: 'Imperative mood, says what the commit does, short. "Fix …", "Add …", "Update …".'
         },
         {
@@ -533,8 +610,55 @@ e0f1a22 Add IoU metric`,
           q: 'A good commit message:',
           o: ['"Update files in src and tests"', '"Fix IoU for empty boxes"', '"final final v2 (really final)"', '"WIP: misc fixes and changes"'],
           a: 1, e: 'Imperative, specific.'
+        },
+        {
+          q: 'You committed an API key and pushed it. What comes first?',
+          o: [
+            'Delete the file in a new commit',
+            'Revoke the key and create a new one',
+            'Make the repository private',
+            'Rename the branch'
+          ], a: 1,
+          e: 'It stays in the history, and bots scan public pushes within minutes. Cleaning the history comes after.'
+        },
+        {
+          q: 'Your branch is behind main and conflicts. What does <code>git rebase main</code> do?',
+          o: [
+            'Deletes your commits',
+            'Merges main into the remote branch',
+            'Copies main into a new repository',
+            'Replays your commits on top of main'
+          ], a: 3,
+          e: 'History stays linear. You solve each conflict once, then push with <code>--force-with-lease</code>.'
+        },
+        {
+          q: 'Why run the tests on a pull request and not only on main?',
+          o: [
+            'To see the problem before it is merged',
+            'GitHub Actions cannot run tests on the main branch',
+            'Tests run faster on branches',
+            'To save CI minutes'
+          ], a: 0,
+          e: 'Main stays releasable, and the author fixes the problem while it is still fresh.'
         }
       ],
+      yaml: {
+        title: 'Run the tests on every pull request',
+        tpl: `name: ci
+[[on]]:
+  push:
+    branches: [main]
+  [[pull_request]]:
+jobs:
+  test:
+    [[runs-on]]: ubuntu-24.04
+    [[steps]]:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        [[with]]: { python-version: "3.12" }
+      - run: pip install tox
+      - [[run]]: tox -e lint,unit`
+      },
       lab: {
         title: 'Green CI badge', where: 'reviews',
         setup: `cd {reviews}
@@ -558,8 +682,8 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -600,6 +724,26 @@ jobs:
       q: 'monkeypatch is for…',
       o: ['replacing things during a test', 'speeding up slow Python code', 'type checking a module at runtime', 'patching security bugs in pip'],
       a: 0, e: 'Temporarily patch attributes.'
+    },
+    {
+      q: '<code>except Exception: pass</code> is a problem because…',
+      o: [
+        'it makes the program slower than an if',
+        'Python 3 does not allow it',
+        'real errors disappear without a trace',
+        'it stops the program'
+      ], a: 2,
+      e: 'Catch what you expect, log it, and let the rest fail loudly.'
+    },
+    {
+      q: 'Which one runs in CI to find a wrong argument type before the code runs?',
+      o: ['pytest --lf', 'mypy', 'pip', 'uvicorn'], a: 1,
+      e: 'Type checkers read the hints without starting the program.'
+    },
+    {
+      q: '<code>@pytest.mark.parametrize</code> with 5 inputs and 1 failure gives…',
+      o: ['1 failed, 4 skipped', '5 failed', '0 collected', '4 passed, 1 failed'], a: 3,
+      e: 'Each input is its own test, so you see exactly which one breaks.'
     }
   ]
 };

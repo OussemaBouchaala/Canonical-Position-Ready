@@ -1,22 +1,22 @@
 // Containers: images, Dockerfiles, Compose and registries.
 export default {
-  id: 'containers', icon: '📦', title: 'Containers (Docker → OCI)', req: 'Experience with container technologies (Docker, LXD, Kubernetes)',
+  id: 'containers', title: 'Containers (Docker → OCI)', req: 'Experience with container technologies (Docker, LXD, Kubernetes)',
   intro: 'Kubernetes runs containers. Before orchestrating them, master building small, secure, reproducible images.',
   lessons: [
     {
       id: 'c1', title: 'Containers vs VMs, images vs containers', xp: 50, min: 20, diagram: 'vmVsContainer',
       body: `<p>A <b>VM</b> virtualises hardware and boots a full OS. A <b>container</b> is a process sharing the host kernel, so it starts in milliseconds and weighs megabytes.</p>
-<div class="analogy">🍰 <b>Image</b> = recipe + frozen cake layers (read-only). <b>Container</b> = a slice you're eating right now (running, with a thin writable layer on top). Many containers from one image.</div>
+<div class="analogy"><b>Image</b> = recipe + frozen cake layers (read-only). <b>Container</b> = a slice you're eating right now (running, with a thin writable layer on top). Many containers from one image.</div>
 <p>Canonical also builds <b>LXD</b> (system containers + VMs) and <b>Rocks</b> (OCI images built with Rockcraft on Ubuntu). Same concepts.</p>`,
       steps: [
         {
           t: 'concept', h: 'Image layers, explained with a sandwich', d: 'layers',
           html: `<p>An image is a stack of <b>read-only layers</b>: Ubuntu base, then Python, then your libraries, then your code. Each Dockerfile instruction adds one layer.</p>
 <p>A running container adds one thin <b>writable layer</b> on top. Delete the container and that layer is gone, which is why data must live in volumes.</p>
-<div class="analogy">🥪 <b>Analogy:</b> the image is a sandwich in the fridge. Each container is someone eating a copy with their own sauce on top. The fridge sandwich never changes.</div>`
+<div class="analogy"><b>Analogy:</b> the image is a sandwich in the fridge. Each container is someone eating a copy with their own sauce on top. The fridge sandwich never changes.</div>`
         },
         {
-          t: 'example', h: 'Look inside an image',
+          t: 'example', run: true, h: 'Look inside an image',
           code: `docker pull python:3.12-slim
 docker history python:3.12-slim --format "{{.Size}}\\t{{.CreatedBy}}" | head -4
 docker run --rm python:3.12-slim python -c "import sys; print(sys.version)"`,
@@ -24,7 +24,7 @@ docker run --rm python:3.12-slim python -c "import sys; print(sys.version)"`,
 41MB    RUN /bin/sh -c set -eux; ... install python
 9.2MB   RUN /bin/sh -c set -eux; apt-get update ...
 74.8MB  # debian:bookworm-slim base
-3.12.7 (main, Oct  1 2026, 08:15:11) [GCC 12.2.0]`,
+3.12.12 (main, Oct  1 2026, 08:15:11) [GCC 14.2.0]`,
           note: 'Each line is a layer. Two images built on the same base share those layers on disk.'
         },
         {
@@ -40,7 +40,7 @@ docker run --rm python:3.12-slim python -c "import sys; print(sys.version)"`,
         {
           t: 'check',
           q: 'Your FastAPI container runs with <code>-p 8000:8000</code>, but curl from the host gets "connection reset". Uvicorn logs "Running on http://127.0.0.1:8000". Fix?',
-          o: ['Start uvicorn with --host 0.0.0.0', 'Use -p 127.0.0.1:8000', 'Run the container as root', 'Expose port 80 instead'],
+          o: ['Start uvicorn with --host 0.0.0.0', 'Publish it with -p 127.0.0.1:8000', 'Run the container as root', 'Expose port 80 instead'],
           a: 0,
           e: "127.0.0.1 inside the container only accepts connections from inside it. 0.0.0.0 listens on the container's network interface that Docker forwards to."
         },
@@ -75,6 +75,21 @@ docker run --rm python:3.12-slim python -c "import sys; print(sys.version)"`,
           q: 'Why do containers start faster than VMs?',
           o: ['they use a smaller, faster CPU', 'no OS boot, just a process', 'their code is compiled ahead of time', 'images are always stored on SSD'],
           a: 1, e: 'They reuse the running host kernel.'
+        },
+        {
+          q: 'Three containers run from the same 1 GB image. Roughly how much disk do the images take?',
+          o: ['3 GB', '4 GB', '1 GB', 'Nothing until they write'], a: 2,
+          e: 'They share the read-only layers. Each container only adds a thin writable layer.'
+        },
+        {
+          q: '<code>docker run ubuntu</code> exits at once. Why?',
+          o: [
+            'The image is broken',
+            'Its main process ended',
+            'It needs a published port',
+            'Containers stop after one second'
+          ], a: 1,
+          e: 'A container lives as long as its first process. bash without a terminal has nothing to read, so it ends.'
         }
       ],
       lab: {
@@ -177,7 +192,7 @@ CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000"]`,
         {
           t: 'check',
           q: 'Your image is 6 GB because <code>COPY . .</code> included a 5 GB datasets/ folder. Best fix?',
-          o: ['Add datasets/ to .dockerignore and mount data at runtime', 'Use docker build --squash', 'Compress the folder first', 'Use a bigger disk'],
+          o: ['Add datasets/ to .dockerignore and mount data at runtime', 'Build with docker build --squash to merge all the layers', 'Compress the folder first', 'Use a bigger disk'],
           a: 0,
           e: '.dockerignore keeps it out of the build context entirely. Data belongs in a volume or object storage, not in the image.'
         },
@@ -217,6 +232,26 @@ CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000"]`,
             'faster, since there are no permission checks'
           ],
           a: 1, e: 'Use a non-root user.'
+        },
+        {
+          q: 'What is the point of a multi-stage build?',
+          o: [
+            'The image runs on several nodes',
+            'Each stage runs in its own container at runtime',
+            'It gives you one tag per stage',
+            'Build tools stay out of the final image'
+          ], a: 3,
+          e: 'Compile in the first stage, then copy only the result into a small one: smaller, and less to attack.'
+        },
+        {
+          q: 'Which CMD lets the app receive SIGTERM directly and stop cleanly?',
+          o: [
+            '<code>CMD ["uvicorn", "app:app"]</code>',
+            '<code>CMD uvicorn app:app</code>',
+            '<code>CMD sh -c "uvicorn app:app &"</code>',
+            '<code>RUN uvicorn app:app</code>'
+          ], a: 0,
+          e: 'The exec form (a list) makes the app process 1. The text form starts a shell first, and the shell gets the signal.'
         }
       ],
       lab: {
@@ -291,8 +326,8 @@ CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]`
     environment: { MLFLOW_TRACKING_URI: http://mlflow:5000 }
     depends_on: [mlflow]
   mlflow:
-    image: ghcr.io/mlflow/mlflow
-    command: mlflow server --host 0.0.0.0
+    image: ghcr.io/mlflow/mlflow:v3.19.0
+    command: mlflow server --host 0.0.0.0 --allowed-hosts mlflow:5000,localhost:5000
     volumes: ["mlruns:/mlruns"]
 volumes: { mlruns: {} }</pre>
 <p>Services reach each other by name (<code>http://mlflow:5000</code>) thanks to the compose network's DNS. Kubernetes Services do the same thing at cluster scale.</p>`,
@@ -303,7 +338,7 @@ volumes: { mlruns: {} }</pre>
 <p>Both survive <code>docker rm</code>. The container is disposable; the volume is not.</p>`
         },
         {
-          t: 'example', h: 'Data survives a container',
+          t: 'example', run: true, h: 'Data survives a container',
           code: `docker volume create notes
 docker run --rm -v notes:/data alpine sh -c 'echo hello > /data/a.txt'
 docker run --rm -v notes:/data alpine cat /data/a.txt`,
@@ -347,10 +382,55 @@ docker run --rm -v notes:/data alpine cat /data/a.txt`,
       ],
       quiz: [
         {
-          q: 'How does api reach mlflow in compose?', o: ['localhost:5000', 'http://mlflow:5000', 'public IP', 'it cannot'], a: 1,
+          q: 'How does api reach mlflow in compose?', o: ['localhost:5000', 'http://mlflow:5000', 'public IP', 'http://host.docker.internal'], a: 1,
           e: 'Service name DNS.'
+        },
+        {
+          q: 'The API starts before the database accepts connections. What fixes it in compose?',
+          o: [
+            'Listing the database first in the file',
+            'A plain <code>depends_on: [db]</code> on the API service',
+            'A healthcheck and <code>condition: service_healthy</code>',
+            'Publishing the database port'
+          ], a: 2,
+          e: 'Plain <code>depends_on</code> only waits for the container to start, not for the database to be ready.'
+        },
+        {
+          q: 'You edit code on your laptop and want to see it in the container at once. Use…',
+          o: ['a named volume', 'a bind mount', 'a new image tag', 'a second network'], a: 1,
+          e: 'A bind mount shows a folder of your machine inside the container, so there is nothing to rebuild.'
+        },
+        {
+          q: 'Only the API talks to Postgres. Should compose publish port 5432?',
+          o: [
+            'Yes, or the API cannot connect',
+            'Yes, but only on port 80',
+            'No, Postgres has no port',
+            'No, they share a network already'
+          ], a: 3,
+          e: 'Services reach each other by name. Publishing the port only adds a way in from outside.'
         }
       ],
+      yaml: {
+        title: 'API and database with compose',
+        tpl: `services:
+  api:
+    [[image]]: cvapi:0.1.0
+    [[ports]]: ["8000:8000"]
+    environment:
+      DB_URL: postgresql://app:secret@[[db]]:5432/app
+    [[depends_on]]:
+      db: { condition: [[service_healthy]] }
+  db:
+    image: postgres:17
+    environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: secret }
+    [[healthcheck]]:
+      test: ["CMD", "pg_isready", "-U", "app"]
+      interval: 5s
+    [[volumes]]: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata: {}`
+      },
       lab: {
         title: 'API + MLflow with compose', where: 'reviews',
         setup: `cd {reviews}
@@ -372,13 +452,18 @@ source venv/bin/activate`,
       MLFLOW_TRACKING_URI: http://mlflow:5000
     depends_on: [mlflow]
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v2.17.2
-    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlruns/mlflow.db --default-artifact-root /mlruns/artifacts
+    image: ghcr.io/mlflow/mlflow:v3.19.0
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --allowed-hosts mlflow:5000,localhost:5000
+      --backend-store-uri sqlite:////mlruns/mlflow.db
+      --artifacts-destination /mlruns/artifacts
     ports: ["5000:5000"]
     volumes: ["mlruns:/mlruns"]
 volumes:
   mlruns: {}`
               },
+              '`--allowed-hosts` lists the names the server answers to: without `mlflow:5000`, MLflow 3 refuses calls from the api container.',
               'Open http://localhost:5000 (MLflow) and http://localhost:8000/docs (your API).',
               `Prove the network: \`docker compose -f compose.mlflow.yml exec api python -c "import urllib.request; print(urllib.request.urlopen('http://mlflow:5000/health').read())"\`.`,
               'Stop with `docker compose -f compose.mlflow.yml down` (add -v to also delete the volume).'
@@ -397,6 +482,26 @@ volumes:
     {
       q: 'Canonical tool to build Ubuntu-based OCI images:', o: ['Snapcraft', 'Rockcraft', 'Charmcraft', 'Packer'], a: 1,
       e: 'Rockcraft builds "rocks".'
+    },
+    {
+      q: 'Change one line of code and the build reinstalls all packages. The cause?',
+      o: [
+        'COPY . . comes before the install step',
+        'The base image was updated on Docker Hub',
+        'The CMD is in the exec form',
+        'The tag did not change'
+      ], a: 0,
+      e: 'A changed layer rebuilds everything after it. Copy the requirements first and the code last.'
+    },
+    {
+      q: 'How does one compose service find another?',
+      o: ['By its container ID', 'By localhost', 'By its service name', 'By its image tag'], a: 2,
+      e: 'Docker runs a small DNS server in each compose network.'
+    },
+    {
+      q: 'The app in the container listens on 127.0.0.1:8000 and is published with -p 8000:8000. From the host, curl…',
+      o: ['works', 'fails', 'works only with sudo', 'returns the Docker page'], a: 1,
+      e: 'Inside the container it must listen on 0.0.0.0. Its 127.0.0.1 is only reachable from the container itself.'
     }
   ]
 };

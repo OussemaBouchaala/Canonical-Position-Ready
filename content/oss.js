@@ -1,6 +1,6 @@
 // Open source: a first upstream pull request.
 export default {
-  id: 'oss', icon: '🌍', title: 'Open Source Contributor', req: 'Experience working on an open source project · interact in public with upstream',
+  id: 'oss', title: 'Open Source Contributor', req: 'Experience working on an open source project · interact in public with upstream',
   intro: 'Canonical works "in the fishbowl". A merged PR is worth more than any certificate.',
   lessons: [
     {
@@ -15,7 +15,7 @@ git checkout -b fix/typo-readme
 tox -e lint,unit
 git commit -s -m "docs: fix kfp-api config description"   # -s = DCO sign-off
 gh pr create --fill</pre>
-<div class="callout tip">💡 Canonical repos often require signing the Canonical CLA. Do it before your first PR.</div>`,
+<div class="callout tip">Canonical repos often require signing the Canonical CLA. Do it before your first PR.</div>`,
       steps: [
         {
           t: 'concept', h: 'The contribution journey', d: 'gitflow',
@@ -31,7 +31,7 @@ Users copying the docs got connection errors (see #412).
 
 ## How tested
 - tox -e lint,unit
-- Deployed locally on MicroK8s 1.31, default config connects to mysql-k8s.
+- Deployed locally on MicroK8s 1.36, default config connects to mysql-k8s.
 
 Closes #412`,
           note: 'What, why, how tested, linked issue. Under 10 lines, nothing for the reviewer to guess.'
@@ -44,7 +44,7 @@ Closes #412`,
           t: 'check', q: 'CI on your PR fails on lint only. What do you do?',
           o: [
             'Run the same lint locally (tox -e lint), fix, push',
-            'Ask the maintainer to ignore it',
+            'Ask the maintainer to merge it anyway, as it is style only',
             'Close and reopen the PR',
             'Disable the lint rule in your PR'
           ],
@@ -77,6 +77,26 @@ Closes #412`,
             'a PR that changes the license'
           ],
           a: 1, e: 'Small and reviewable.'
+        },
+        {
+          q: 'What does <code>git commit -s</code> add?',
+          o: ['A Signed-off-by line with your name', 'A signature made with your GPG key', 'A spelling check', 'The issue number'], a: 0,
+          e: 'It says that you may contribute this code (DCO). A cryptographic signature is <code>-S</code>, with a capital letter.'
+        },
+        {
+          q: 'Nobody has answered your pull request for two weeks. What is reasonable?',
+          o: ['Close it and open the same PR again', 'Write to the CEO', 'One friendly comment asking for a review', 'Merge it yourself'], a: 2,
+          e: 'Maintainers are busy. One polite reminder is normal; a second PR makes more work.'
+        },
+        {
+          q: 'You find a security hole in a project. Where do you report it?',
+          o: [
+            'A public issue with steps to reproduce it',
+            'The private way described in SECURITY.md',
+            'A pull request titled "hack"',
+            'Social media'
+          ], a: 1,
+          e: 'Give them time to fix it before everyone knows. Ubuntu and Canonical have a page for this too.'
         }
       ],
       lab: {
@@ -118,6 +138,51 @@ Closes #412`,
         'fork silently and ship it in your own repo'
       ],
       a: 1, e: 'Avoid duplicate work.'
+    },
+    {
+      q: 'Your fix works, but the project asks for a test. Why?',
+      o: [
+        'So that the bug cannot come back unnoticed',
+        'To make the PR longer',
+        'Without a test the CI cannot start at all',
+        'GitHub requires it'
+      ], a: 0,
+      e: 'The next contributor does not know about your bug. The test does.'
+    },
+    {
+      q: 'The best size for a pull request:',
+      o: [
+        'Everything you did this month',
+        'At least 500 lines',
+        'One idea that is quick to review',
+        'One commit per file'
+      ], a: 2,
+      e: 'Small PRs get reviewed sooner and are easy to revert.'
+    },
+    {
+      q: 'Before you push, you run…',
+      o: [
+        'nothing: CI will tell you',
+        'the same checks that CI runs',
+        'only the app itself',
+        'a full reinstall of Ubuntu'
+      ], a: 1,
+      e: 'Look in CONTRIBUTING.md or tox.ini for the commands.'
+    },
+    {
+      q: 'What is a CLA?',
+      o: [
+        'A code linter',
+        'A Canonical login',
+        'A type of licence that gives users the source code',
+        'An agreement about the rights to your contribution'
+      ], a: 3,
+      e: 'Canonical asks you to sign it once before your first contribution.'
+    },
+    {
+      q: 'A reviewer says "nit:". What does it mean?',
+      o: ['A small detail, not a blocker', 'The PR is rejected', 'A question that needs an answer', 'A compliment'], a: 0,
+      e: 'Fix it anyway if it takes a minute, and say thanks.'
     }
   ]
 };

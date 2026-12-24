@@ -1,6 +1,6 @@
 // The Canonical stack: MicroK8s, Juju, charms, Charmed Kubeflow.
 export default {
-  id: 'canonical', icon: '🟠', title: 'The Canonical Stack: MicroK8s, Juju, Charms', req: 'Charmed Kubeflow = Python operators orchestrated by Juju',
+  id: 'canonical', title: 'The Canonical Stack: MicroK8s, Juju, Charms', req: 'Charmed Kubeflow = Python operators orchestrated by Juju',
   intro: 'This is what you would actually build every day. Few candidates prepare this; you will.',
   lessons: [
     {
@@ -13,8 +13,8 @@ juju deploy mysql-k8s --trust
 juju integrate mlflow-server mysql-k8s # they exchange credentials!
 juju status --watch 2s
 juju config mlflow-server             # day-2 config
-juju deploy kubeflow --trust --channel=1.9/stable   # whole bundle</pre>
-<div class="analogy">🧩 Charms are Lego bricks with smart studs: plug MLflow into MySQL and they negotiate the DB user/password by themselves. With Helm you'd wire secrets by hand.</div>`,
+juju deploy kubeflow --trust --channel=1.10/stable   # whole bundle</pre>
+<div class="analogy">Charms are Lego bricks with smart studs: plug MLflow into MySQL and they negotiate the DB user/password by themselves. With Helm you'd wire secrets by hand.</div>`,
       steps: [
         {
           t: 'concept', h: 'Juju vocabulary in one minute', d: 'juju',
@@ -48,7 +48,7 @@ mysql-k8s/0*      waiting   executing  initialising cluster`,
           t: 'check', q: 'You want MLflow metrics in Prometheus from COS. In Juju, you…',
           o: [
             'juju integrate mlflow-server prometheus (via a scrape interface)',
-            'Edit prometheus.yml by hand',
+            'Edit prometheus.yml in the Prometheus pod and restart it',
             'Add a Kubernetes Service',
             'Rebuild the MLflow image'
           ],
@@ -77,13 +77,28 @@ mysql-k8s/0*      waiting   executing  initialising cluster`,
           ],
           a: 1, e: 'Relations/integrations.'
         },
-        { q: 'A Juju model on K8s is…', o: ['a single pod', 'a namespace', 'a CRD object', 'a worker node'], a: 1, e: 'Namespace.' }
+        { q: 'A Juju model on K8s is…', o: ['a single pod', 'a namespace', 'a CRD object', 'a worker node'], a: 1, e: 'Namespace.' },
+        {
+          q: 'What does the Juju controller do?',
+          o: [
+            'Runs your application code and restarts it',
+            'Keeps the desired state and sends events to charms',
+            'Stores container images',
+            'Replaces the Kubernetes API'
+          ], a: 1,
+          e: 'You talk to the controller; it tells the charms what changed, and they act on it.'
+        },
+        {
+          q: 'Who creates the database user when you integrate MLflow with MySQL?',
+          o: ['You, by hand', 'The Kubernetes scheduler', 'The MLflow web page', 'The MySQL charm'], a: 3,
+          e: 'It creates the user and shares the credentials through the relation. Nobody copies a password.'
+        }
       ],
       lab: {
         title: 'Deploy MLflow with Juju', where: 'cluster',
         steps: [
           {
-            min: 40, t: 'Bootstrap Juju on MicroK8s', c: 'sudo snap install juju --channel=3/stable && juju bootstrap microk8s uk8s',
+            min: 40, t: 'Bootstrap Juju on MicroK8s', c: 'sudo snap install juju --channel=3.6/stable && juju bootstrap microk8s uk8s',
             how: ['Bootstrapping creates a Juju controller inside MicroK8s (a few minutes).'],
             see: 'Bootstrap complete, controller "uk8s" is now available'
           },
@@ -163,7 +178,7 @@ tests/unit/test_charm.py::test_threshold_reaches_the_service PASSED`
         },
         {
           t: 'check', q: 'Where does a charm declare its config options and workload containers?',
-          o: ['charmcraft.yaml', 'tox.ini', 'Dockerfile', 'values.yaml'], a: 0,
+          o: ['charmcraft.yaml', 'tox.ini', 'metadata in src/charm.py', 'values.yaml'], a: 0,
           e: 'charmcraft.yaml holds metadata, containers, resources, config options and relations.'
         },
         {
@@ -187,7 +202,7 @@ tests/unit/test_charm.py::test_threshold_reaches_the_service PASSED`
         {
           q: 'Pebble is…',
           o: [
-            'a small embedded database that stores charm state',
+            'a small database in each unit in which charms store their state',
             'the process manager inside workload containers that charms control',
             'a CLI tool for building and publishing snaps',
             "Canonical's CI system that tests charms on PRs"
@@ -202,8 +217,37 @@ tests/unit/test_charm.py::test_threshold_reaches_the_service PASSED`
           q: 'Charm unit tests use…',
           o: ['ops.testing (Scenario)', 'selenium (browser)', 'locust (load tests)', 'jest (JavaScript)'],
           a: 0, e: 'ops.testing.'
+        },
+        {
+          q: 'The user sets <code>threshold=banana</code>. What should the charm do?',
+          o: [
+            'Set BlockedStatus with a clear message',
+            'Raise an exception so that Juju retries',
+            'Use a random number',
+            'Ignore it silently'
+          ], a: 0,
+          e: 'Blocked means that a human has to act. The message shows up in <code>juju status</code>.'
         }
       ],
+      yaml: {
+        title: 'Describe your charm',
+        tpl: `# charmcraft.yaml
+name: cvapi
+type: [[charm]]
+summary: Livestock detection API
+description: Runs the detection API and keeps it configured.
+[[containers]]:
+  api:
+    [[resource]]: api-image
+[[resources]]:
+  api-image:
+    type: [[oci-image]]
+[[config]]:
+  options:
+    threshold:
+      type: [[float]]
+      default: 0.5`
+      },
       lab: {
         title: 'Charm your CV API (killer portfolio piece)', where: 'labs',
         setup: `cd ~/projects
@@ -213,7 +257,7 @@ git clone https://github.com/canonical/operator.git --depth 1 # read examples/ w
           {
             min: 300, t: 'Follow the official zero-to-hero tutorial end to end', c: '',
             how: [
-              'Do the official tutorial: ops.readthedocs.io → Tutorials → "Write your first Kubernetes charm". Install charmcraft with `sudo snap install charmcraft --classic`.'
+              'Do the official tutorial: documentation.ubuntu.com/ops → Tutorial → "From zero to hero: write your first Kubernetes charm". Install charmcraft with `sudo snap install charmcraft --classic`.'
             ]
           },
           {
@@ -251,7 +295,7 @@ git clone https://github.com/canonical/operator.git --depth 1 # read examples/ w
       body: `<p>Charmed Kubeflow is a <b>bundle</b> of ~30 charms (kfp-api, katib-controller, kserve-controller, istio, dex-auth, oidc-gatekeeper, jupyter-ui...) integrated by Juju. Work you might do:</p>
 <ul><li>Upgrade a charm to a new upstream Kubeflow release; fix breaking changes.</li><li>Add an integration (e.g. MLflow ↔ Kubeflow, or COS for metrics).</li>
 <li>Rocks: rebuild upstream images on Ubuntu with Rockcraft for security.</li><li>Write integration tests deploying the bundle on MicroK8s / EKS / AKS in CI.</li><li>Fix GitHub issues reported by users.</li></ul>
-<div class="callout job">🎯 Before applying: open <a href="https://github.com/canonical/bundle-kubeflow" target="_blank">canonical/bundle-kubeflow</a> and a charm repo like <code>kfp-operators</code>; read 5 recent PRs. In interview: "I saw you're working on X." 🔥</div>`,
+<div class="callout job">Before applying: open <a href="https://github.com/canonical/bundle-kubeflow" target="_blank">canonical/bundle-kubeflow</a> and a charm repo like <code>kfp-operators</code>; read 5 recent PRs. In interview: "I saw you're working on X."</div>`,
       steps: [
         {
           t: 'concept', h: 'A bundle is a whole system',
@@ -276,7 +320,7 @@ gh pr list --limit 5 --state merged`,
           t: 'check', q: 'Why do Canonical teams rebuild upstream images as "rocks"?',
           o: [
             'To ship them on an Ubuntu base with security maintenance',
-            'To make them Windows-compatible',
+            'To make them smaller than any other image on Docker Hub',
             "Because Docker images can't run on Kubernetes",
             'To remove all dependencies'
           ],
@@ -303,6 +347,36 @@ gh pr list --limit 5 --state merged`,
             'a Kubernetes namespace with its quotas'
           ],
           a: 1, e: 'Bundle.'
+        },
+        {
+          q: 'A new Kubeflow version is out. What is most of the work for the charm team?',
+          o: [
+            'Rewriting the changed parts of Kubeflow as Python code',
+            'Designing a new logo',
+            'New images, changed config and tests of everything together',
+            'Waiting for users to report bugs'
+          ], a: 2,
+          e: 'Follow upstream, adapt the charms, and prove with integration tests that the parts still work together.'
+        },
+        {
+          q: 'Where can you see how the team really works before an interview?',
+          o: [
+            'In the release notes on the product page',
+            'In merged pull requests and their reviews',
+            'In the source code of Ubuntu',
+            'On the login page of Kubeflow'
+          ], a: 1,
+          e: 'Reviews show what they care about: tests, small changes, clear messages.'
+        },
+        {
+          q: 'Why test the bundle on a real cluster and not only with unit tests?',
+          o: [
+            'Unit tests are not allowed in CI',
+            'Unit tests cannot check any charm code',
+            'To use more credits',
+            'Charms can work alone and still fail together'
+          ], a: 3,
+          e: 'Relations, permissions and versions only meet each other in a real deployment.'
         }
       ],
       lab: {
@@ -329,8 +403,28 @@ gh pr list --limit 5 --state merged`,
     { q: 'Pack a charm:', o: ['snapcraft', 'charmcraft pack', 'helm package', 'docker build'], a: 1, e: 'charmcraft pack.' },
     {
       q: 'juju deploy mysql-k8s --trust — --trust gives…',
-      o: ['access to a GPU on the node', 'cluster permissions the charm needs', 'a free commercial license', 'TLS certificates for the app'],
+      o: ['access to a GPU on the node', 'cluster permissions the charm needs', 'a free commercial license', 'TLS certificates signed by Canonical'],
       a: 1, e: 'Extra K8s RBAC for the charm.'
+    },
+    {
+      q: '<code>juju config</code> changes an option. What reaches the charm?',
+      o: ['A new container image', 'An email to the author', 'A config-changed event', 'A kubectl patch'], a: 2,
+      e: 'The charm reads the new values and reconciles.'
+    },
+    {
+      q: 'Which tool builds which package?',
+      o: [
+        'Snapcraft builds charms',
+        'Rockcraft builds container images',
+        'Charmcraft builds .deb and .rpm files',
+        'Rockcraft builds snaps'
+      ], a: 1,
+      e: 'Snapcraft makes snaps, Charmcraft makes charms, Rockcraft makes rocks: container images with an Ubuntu base.'
+    },
+    {
+      q: 'A unit shows <code>blocked</code>. Who has to act?',
+      o: ['Juju, by itself', 'The scheduler', 'Nobody, it is finished', 'A human'], a: 3,
+      e: '<code>waiting</code> solves itself, <code>blocked</code> does not. Read the message next to it.'
     }
   ]
 };

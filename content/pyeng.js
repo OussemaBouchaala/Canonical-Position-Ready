@@ -1,6 +1,6 @@
 // Python Engineer: design, performance, concurrency, gRPC, Ubuntu packaging, Go.
 export default {
-  id: 'pyeng', icon: '🛠️', title: 'Python Engineer: deeper Python',
+  id: 'pyeng', title: 'Python Engineer: deeper Python',
   req: 'Second role "Python Engineer": maintainable, fast Python · gRPC · Ubuntu packaging · Go/Rust',
   intro: 'Canonical also hires a general "Python Engineer" for every team that writes Python. This track adds what that role asks for beyond the shared core: clean design, performance, concurrency, gRPC, Ubuntu packaging and a first look at Go.',
   lessons: [
@@ -11,7 +11,7 @@ export default {
 <li><b>dataclasses</b>: value objects without boilerplate.</li>
 <li><b>Protocols</b>: "anything with a <code>.predict()</code> method" as a type, without inheritance.</li>
 <li><b>Composition over inheritance</b>: pass collaborators in, so tests can swap them.</li></ul>
-<div class="analogy">🔌 <b>Analogy:</b> a Protocol is a socket shape. Any plug with the right pins fits, whatever brand made it.</div>`,
+<div class="analogy"><b>Analogy:</b> a Protocol is a socket shape. Any plug with the right pins fits, whatever brand made it.</div>`,
       steps: [
         {
           t: 'concept', h: "The data model: plug into Python's syntax",
@@ -71,7 +71,7 @@ print(count(FakeDetector(), b""))`,
         },
         {
           t: 'check', q: 'Why pass the detector into <code>count()</code> instead of creating it inside?',
-          o: ['Tests can pass a fake one: composition and dependency injection', 'It runs faster', 'Python requires it', 'To avoid using dataclasses'],
+          o: ['Tests can pass a fake one: composition and dependency injection', 'The detector is loaded only once, which makes every call faster', 'Python requires it', 'To avoid using dataclasses'],
           a: 0, e: 'Passing collaborators in keeps code testable and flexible.'
         },
         {
@@ -102,15 +102,25 @@ print(count(FakeDetector(), b""))`,
           o: [
             'Protocols run faster',
             'Any class with the right method fits, no inheritance needed',
-            'Base classes are deprecated',
+            'Python checks a Protocol at runtime, a base class not',
             'Protocols validate inputs at runtime'
           ],
           a: 1, e: 'Structural typing: mypy checks the shape, not the family tree.'
         },
         {
           q: '<code>@dataclass(frozen=True)</code> gives you…',
-          o: ["a class whose fields can't be reassigned", 'a class stored on disk', 'a singleton', "a class that can't have methods"],
+          o: ["a class whose fields can't be reassigned", 'a class whose instances live on disk', 'a singleton', "a class that can't have methods"],
           a: 0, e: 'Frozen = immutable value object; it also becomes hashable.'
+        },
+        {
+          q: '<code>def add(item, items=[])</code>: you call it twice without a list. What happens?',
+          o: [
+            'Each call gets a new list',
+            'Python raises an error',
+            'The second call returns None',
+            'Both calls share the same list'
+          ], a: 3,
+          e: 'Defaults are created once, when the function is defined. Use <code>items=None</code> and create the list inside.'
         }
       ],
       lab: {
@@ -153,7 +163,7 @@ git switch -c lab/e1-dataclasses`,
 <ul><li><b>Measure</b>: <code>timeit</code> for small snippets, <code>cProfile</code> for a whole program, <code>py-spy</code> for a live process.</li>
 <li><b>Algorithm first</b>: a <code>set</code> lookup is O(1), a <code>list</code> lookup is O(n). That beats any micro-trick.</li>
 <li><b>Then</b>: built-ins and comprehensions, generators for big data, <code>functools.cache</code>, NumPy vectorisation for numeric loops.</li></ul>
-<div class="analogy">🚗 <b>Analogy:</b> don't tune the engine before checking the handbrake is off. Profiling finds the handbrake.</div>`,
+<div class="analogy"><b>Analogy:</b> don't tune the engine before checking the handbrake is off. Profiling finds the handbrake.</div>`,
       steps: [
         {
           t: 'concept', h: "Measure, don't guess",
@@ -194,7 +204,7 @@ def is_known_patient(pid):
         {
           t: 'check',
           q: 'Profiling shows 80% of time in <code>json.loads</code> of the same config file, called 10,000 times. Best fix?',
-          o: ['Load it once and reuse the result', 'Use threads', 'Rewrite json.loads', 'Add more RAM'],
+          o: ['Load it once and reuse the result', 'Load it in 10 threads at the same time', 'Rewrite json.loads', 'Add more RAM'],
           a: 0, e: 'Remove the repeated work first; caching the parsed config makes the cost disappear.'
         },
         {
@@ -217,7 +227,7 @@ def is_known_patient(pid):
       quiz: [
         {
           q: 'Your script is slow. What do you do first?',
-          o: ['Rewrite it in C', 'Profile it to find where time goes', 'Add caching everywhere', 'Switch to PyPy'],
+          o: ['Rewrite the slowest-looking loop in C', 'Profile it to find where time goes', 'Add caching everywhere', 'Switch to PyPy'],
           a: 1, e: 'Without measuring you optimise the wrong 90% of the code.'
         },
         {
@@ -226,14 +236,19 @@ def is_known_patient(pid):
             'lists are stored on disk',
             'each lookup scans the list: O(n), so the loop is O(n²)',
             '"in" is deprecated',
-            'Python copies the list each time'
+            'Python copies the whole list on each pass, which costs memory'
           ],
           a: 1, e: 'Convert to a set once: lookups become O(1).'
         },
         {
           q: 'Reading a 20 GB log line by line without running out of RAM:',
-          o: ['f.readlines()', 'iterate the file object (a generator)', 'json.load(f)', 'f.read().split()'],
+          o: ['f.readlines()', 'iterate the file object (a generator)', 'json.load(f)', 'f.read().split() with a larger buffer'],
           a: 1, e: 'for line in f streams one line at a time.'
+        },
+        {
+          q: 'An API gets slower every hour and its memory keeps growing. Which tool shows what is piling up?',
+          o: ['<code>tracemalloc</code>', '<code>timeit</code>', '<code>black</code>', '<code>pip check</code>'], a: 0,
+          e: 'Take two snapshots and compare them: it lists the lines that allocated the difference.'
         }
       ],
       lab: {
@@ -272,7 +287,7 @@ source venv/bin/activate`,
 <ul><li><b>Threads</b> share memory, but the <b>GIL</b> lets only one run Python code at a time. Great for waiting (network, disk).</li>
 <li><b>Processes</b> each have their own interpreter: real parallel CPU work, at the cost of memory and copying data.</li>
 <li><b>asyncio</b>: one thread, many tasks that pause at <code>await</code>. Best for thousands of slow network calls.</li></ul>
-<p><code>concurrent.futures</code> gives threads and processes the same simple API. Python 3.13 added an experimental free-threaded build without the GIL; know that it exists, but assume the GIL in interviews unless told otherwise.</p>`,
+<p><code>concurrent.futures</code> gives threads and processes the same simple API. Since Python 3.14 a build without the GIL is officially supported, but it is a separate build (<code>python3.14t</code>) and not the default. Know that it exists, and assume the GIL in interviews unless told otherwise.</p>`,
       steps: [
         {
           t: 'concept', h: 'Two kinds of slow', d: 'concurrency',
@@ -322,7 +337,7 @@ asyncio.run(main())`,
         {
           t: 'check',
           q: 'An async endpoint calls <code>requests.get()</code> (a blocking library). What happens?',
-          o: ['The whole event loop freezes while it waits', 'It becomes async automatically', 'Python raises an error', 'It runs in a new process'],
+          o: ['The whole event loop freezes while it waits', 'FastAPI runs the call in a thread by itself', 'Python raises an error', 'It runs in a new process'],
           a: 0, e: 'Use an async client (httpx) or asyncio.to_thread() for blocking calls.'
         },
         {
@@ -363,11 +378,21 @@ asyncio.run(main())`,
           o: [
             'Two threads running Python bytecode at the same moment',
             'Two processes reading one file',
-            'Using more than one CPU in any way',
+            'Using more than one CPU core from one Python program',
             'Calling C libraries'
           ],
           a: 0,
           e: 'NumPy and other C code can release the GIL; pure Python bytecode cannot run in parallel threads.'
+        },
+        {
+          q: 'Two threads run <code>counter += 1</code> a million times each. Why can the total be wrong even with the GIL?',
+          o: [
+            'The GIL makes numbers random',
+            'Each thread keeps its own copy of the counter',
+            'Reading, adding and writing are separate steps',
+            'Integers overflow in threads'
+          ], a: 2,
+          e: 'A switch can happen between the steps. Use a <code>Lock</code>, or let each thread count for itself and add up at the end.'
         }
       ],
       lab: {
@@ -384,7 +409,7 @@ asyncio.run(main())`,
           {
             min: 30, t: 'Run a CPU-heavy function on 8 inputs with threads, then processes; compare', c: '',
             how: [
-              'cpu.py: a function that counts primes below 2_000_000, run on 8 inputs with ThreadPoolExecutor and then ProcessPoolExecutor. Your PC has 12 cores: watch them in `htop`.'
+              'cpu.py: a function that counts primes below 2_000_000, run on 8 inputs with ThreadPoolExecutor and then ProcessPoolExecutor. Watch your CPU cores in `htop`.'
             ]
           },
           {
@@ -409,7 +434,7 @@ asyncio.run(main())`,
       body: `<p>You already ship REST APIs with FastAPI. Many Canonical services also speak <b>gRPC</b>: you describe the API once in a <code>.proto</code> file, generate typed client and server code for any language, and talk over HTTP/2 with compact binary messages.</p>
 <ul><li><b>REST + JSON</b>: human-readable, works in any browser, great for public APIs.</li>
 <li><b>gRPC + protobuf</b>: strict contract, smaller and faster messages, streaming both ways, ideal between services (e.g. a Go service and a Python service).</li></ul>
-<div class="analogy">📄 <b>Analogy:</b> REST is writing a letter in plain language; gRPC is filling in an official form both sides printed from the same template.</div>`,
+<div class="analogy"><b>Analogy:</b> REST is writing a letter in plain language; gRPC is filling in an official form both sides printed from the same template.</div>`,
       steps: [
         {
           t: 'concept', h: 'Contract first', d: 'grpcFlow',
@@ -490,12 +515,17 @@ with grpc.insecure_channel("localhost:50051") as ch:
         },
         {
           q: 'gRPC runs on…',
-          o: ['HTTP/1.0 with XML', 'HTTP/2 with binary protobuf messages', 'raw UDP', 'WebSockets with JSON'],
+          o: ['HTTP/1.0 with XML', 'HTTP/2 with binary protobuf messages', 'raw UDP', 'WebSockets with compressed JSON messages'],
           a: 1, e: 'HTTP/2 enables multiplexing and streaming.'
         },
         {
           q: 'A browser-facing public API for third parties is usually…', o: ['REST/JSON', 'gRPC only', 'SOAP', 'raw TCP'], a: 0,
           e: 'REST is easiest for browsers and outside developers; gRPC shines between internal services.'
+        },
+        {
+          q: 'The server is slow. How does a gRPC client avoid waiting for ever?',
+          o: ['It opens a second channel to the server', 'It sets a deadline on the call', 'It uses a bigger message', 'It cannot'], a: 1,
+          e: '<code>stub.Detect(req, timeout=2)</code>. The server also learns that nobody is waiting any more.'
         }
       ],
       lab: {
@@ -588,7 +618,7 @@ $ framecount ~/videos
           code: `Source: framecount
 Section: utils
 Priority: optional
-Maintainer: Oussema Bouchaala <you@example.com>
+Maintainer: Your Name <you@example.com>
 Build-Depends: debhelper-compat (= 13), dh-python, python3-all, pybuild-plugin-pyproject
 Standards-Version: 4.7.0
 
@@ -601,7 +631,7 @@ Description: count frames in a video folder
         },
         {
           t: 'check', q: "Your snap can't read files in <code>/home</code>. Most likely cause?",
-          o: ['Strict confinement without the home plug', 'Python is missing', 'The .deb is broken', 'Snaps can never read files'],
+          o: ['Strict confinement without the home plug', 'The snap was built for another base', 'The .deb is broken', 'Snaps can never read files'],
           a: 0,
           e: 'Confined snaps only get access through interfaces (plugs) such as home or removable-media.'
         },
@@ -634,12 +664,17 @@ Description: count frames in a video folder
         },
         {
           q: 'A snap differs from a .deb mainly because it…',
-          o: ['only runs on Debian', 'bundles its dependencies and runs confined', 'must be written in Go', 'needs Docker'],
+          o: ['uses the libraries of the system and runs as root', 'bundles its dependencies and runs confined', 'must be written in Go', 'needs Docker'],
           a: 1, e: 'Self-contained + strict confinement + automatic updates.'
         },
         {
           q: 'Where do you publish a .deb so others can apt install it?', o: ['PyPI', 'a Launchpad PPA', 'Docker Hub', 'the Snap Store'], a: 1,
           e: 'A Personal Package Archive on Launchpad.'
+        },
+        {
+          q: 'Your snap must use the network. What do you add?',
+          o: ['sudo to the command', 'A rule in the Ubuntu firewall', 'A second snap', 'The network plug to the app'], a: 3,
+          e: 'A strictly confined snap may only do what its plugs allow, for example <code>plugs: [network, home]</code>.'
         }
       ],
       lab: {
@@ -740,7 +775,7 @@ https://snapcraft.io 200`,
         },
         {
           t: 'check', q: "In Python you'd write <code>try: f() except IOError:</code>. The Go equivalent is…",
-          o: ['v, err := f(); if err != nil { … }', 'try { f() } catch', 'f() or die', 'panic(f())'],
+          o: ['v, err := f(); if err != nil { … }', 'try { f() } catch', 'f() or die', 'defer func() { recover() }(); f()'],
           a: 0, e: 'panic exists, but it is for truly unrecoverable bugs, not normal errors.'
         },
         {
@@ -772,17 +807,22 @@ https://snapcraft.io 200`,
       quiz: [
         {
           q: 'How does Go usually report errors?',
-          o: ['Exceptions with try/except', 'As a second return value you must check', 'By printing to stderr', 'With error codes in globals'],
+          o: ['With exceptions that you catch with recover()', 'As a second return value you must check', 'By printing to stderr', 'With error codes in globals'],
           a: 1, e: 'value, err := f(); if err != nil { … }'
         },
         {
           q: 'A goroutine is…',
-          o: ['a Go package manager', 'a very lightweight concurrent function started with go f()', 'a type of channel', 'a compiled binary'],
+          o: ['an operating system thread that Go starts for each function', 'a very lightweight concurrent function started with go f()', 'a type of channel', 'a compiled binary'],
           a: 1, e: 'Thousands of goroutines are cheap; channels pass data between them.'
         },
         {
           q: 'Which Canonical project is written in Go?', o: ['Charmed Kubeflow notebooks', 'Juju', 'MLflow', 'pytest'], a: 1,
           e: 'Juju, LXD, snapd and Pebble are all Go.'
+        },
+        {
+          q: 'Go code starts 10 goroutines and must wait for all of them. The usual tool is…',
+          o: ['<code>sync.WaitGroup</code>', '<code>time.Sleep(10)</code>', '<code>os.Exit</code>', 'a try/finally block'], a: 0,
+          e: 'Add before starting, Done in each goroutine, Wait at the end. Sleeping only guesses how long it takes.'
         }
       ],
       lab: {
@@ -829,8 +869,13 @@ https://snapcraft.io 200`,
       e: 'It creates a venv and installs your project into the snap.'
     },
     {
-      q: 'Structural typing ("anything with .predict()") is written with…', o: ['abc.ABC', 'typing.Protocol', 'dataclass', 'TypedDict'], a: 1,
+      q: 'Structural typing ("anything with .predict()") is written with…', o: ['abc.ABC', 'typing.Protocol', 'dataclass', 'typing.TypedDict'], a: 1,
       e: 'Protocol checks the shape, not inheritance.'
+    },
+    {
+      q: 'Your service gets 1,000 slow requests at once and little CPU work. Which model fits?',
+      o: ['One process per request', 'A bigger for loop', 'asyncio', 'More RAM'], a: 2,
+      e: 'The time goes into waiting, and one event loop can wait for thousands of things at once.'
     }
   ]
 };

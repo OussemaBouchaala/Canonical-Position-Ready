@@ -1,6 +1,6 @@
 // Kubernetes in production: ingress, Helm, autoscaling, RBAC, observability, operators.
 export default {
-  id: 'k8s2', icon: '🚀', title: 'Kubernetes in Production', req: 'Distributed systems: observability, identity, tracing · Helm · GPUs',
+  id: 'k8s2', title: 'Kubernetes in Production', req: 'Distributed systems: observability, identity, tracing · Helm · GPUs',
   intro: 'What separates a tutorial-follower from an engineer: Ingress, Helm, RBAC, resources & GPUs, observability, and operators.',
   lessons: [
     {
@@ -17,13 +17,14 @@ spec:
       - path: /api
         pathType: Prefix
         backend: { service: { name: cvapi, port: { number: 80 } } }</pre>
-<pre>microk8s enable ingress      # nginx ingress controller</pre>
-<p>An Ingress object does nothing alone; an <b>Ingress controller</b> (nginx, traefik) reads it and configures the proxy. Same pattern again: a controller reconciling an object.</p>`,
+<pre>microk8s enable ingress      # installs an ingress controller</pre>
+<p>An Ingress object does nothing alone; an <b>Ingress controller</b> reads it and configures the proxy (Traefik in MicroK8s 1.35 and newer, nginx before). Same pattern again: a controller reconciling an object.</p>
+<p>The Ingress API works but gets no new features, and the popular ingress-nginx controller was retired in 2026. For new designs Kubernetes recommends the <b>Gateway API</b>: the platform team owns a <code>Gateway</code>, app teams attach an <code>HTTPRoute</code>.</p>`,
       steps: [
         {
           t: 'concept', h: 'One door for many services', d: 'ingress',
           html: `<p>Without Ingress, each public service needs its own LoadBalancer IP. With Ingress, one entrypoint routes by <b>host</b> (<code>api.cv.local</code>) or <b>path</b> (<code>/api</code>, <code>/ui</code>) to different Services, and can terminate TLS.</p>
-<div class="analogy">🏨 <b>Analogy:</b> a hotel reception. One entrance; the receptionist sends you to room 101 or 202 depending on your booking.</div>`
+<div class="analogy"><b>Analogy:</b> a hotel reception. One entrance; the receptionist sends you to room 101 or 202 depending on your booking.</div>`
         },
         {
           t: 'example', h: 'Route two paths and test with curl',
@@ -50,7 +51,7 @@ curl -s -H 'Host: cv.local' http://127.0.0.1/api/health`,
         },
         {
           t: 'check', q: 'Which piece actually receives the HTTP traffic?',
-          o: ['The ingress controller pods (e.g. nginx)', 'The Ingress object', 'etcd', 'The kubelet'],
+          o: ['The ingress controller pods (e.g. Traefik)', 'The Ingress object', 'etcd', 'The API server that stores the rules'],
           a: 0,
           e: 'The Ingress object is only configuration. The controller watches it and configures its proxy.'
         },
@@ -80,10 +81,54 @@ curl -s -H 'Host: cv.local' http://127.0.0.1/api/health`,
             'etcd rejected the Ingress object'
           ],
           a: 0, e: 'Enable one: microk8s enable ingress.'
+        },
+        {
+          q: 'One host, two services: <code>/api</code> and <code>/</code>. Which one answers <code>/api/users</code>?',
+          o: [
+            '/: it is the last rule in the file and wins',
+            '/api: the longest matching path wins',
+            'Both, one after the other',
+            'A random one'
+          ], a: 1,
+          e: 'Prefix paths are matched by the longest match, not by their order.'
+        },
+        {
+          q: 'What is the difference between an Ingress and a LoadBalancer Service?',
+          o: [
+            'Ingress is faster than a Service',
+            'LoadBalancer only works inside the cluster',
+            'There is none, it is an old name',
+            'Ingress routes HTTP by host and path'
+          ], a: 3,
+          e: 'A LoadBalancer gives one Service one address and knows nothing about HTTP. One Ingress can serve many Services.'
+        },
+        {
+          q: 'Ingress is frozen: it works but gets no new features. What does the Kubernetes project recommend for new designs?',
+          o: ['Gateway API', 'NodePort Services', 'kube-proxy rules', 'A sidecar in each pod'], a: 0,
+          e: 'Gateway API splits the job: the platform team owns the Gateway, app teams own their HTTPRoutes.'
         }
       ],
+      yaml: {
+        title: 'Two services behind one host',
+        tpl: `apiVersion: networking.k8s.io/v1
+kind: [[Ingress]]
+metadata:
+  name: main
+spec:
+  ingressClassName: public
+  [[rules]]:
+  - [[host]]: cv.local
+    http:
+      [[paths]]:
+      - path: /api
+        [[pathType]]: Prefix
+        [[backend]]:
+          service:
+            name: cvapi
+            [[port]]: { number: 80 }`
+      },
       lab: {
-        title: 'Route /api to your service', where: 'cluster', note: 'Needs the reviews-api Service from k5 (default namespace).',
+        title: 'Give your service a host name', where: 'cluster', note: 'Needs the reviews-api Service from k5 (default namespace).',
         steps: [
           {
             t: 'Enable ingress and apply the manifest', c: 'microk8s enable ingress && kubectl apply -f ingress.yaml',
@@ -95,29 +140,31 @@ curl -s -H 'Host: cv.local' http://127.0.0.1/api/health`,
 kind: Ingress
 metadata:
   name: main
-  annotations: { nginx.ingress.kubernetes.io/rewrite-target: /$2 }
 spec:
   ingressClassName: public
   rules:
   - host: reviews.local
     http:
       paths:
-      - path: /api(/|$)(.*)
-        pathType: ImplementationSpecific
+      - path: /
+        pathType: Prefix
         backend: { service: { name: reviews-api, port: { number: 80 } } }`
               },
-              'The rewrite turns /api/health into /health for your app.'
+              'The host picks the service. To put it under a path such as /api instead, the app must know that prefix or the controller must cut it off, and every controller does that in its own way.'
             ]
           },
           {
-            t: 'Add cv.local to hosts and curl',
-            c: 'echo "127.0.0.1 reviews.local" | sudo tee -a /etc/hosts && curl http://reviews.local/api/health',
+            t: 'Add reviews.local to hosts and curl',
+            c: 'echo "127.0.0.1 reviews.local" | sudo tee -a /etc/hosts && curl http://reviews.local/health',
             see: '{"status":"ok"}'
           }
         ]
       },
-      videos: [{ l: 'Ingress explained', q: 'kubernetes ingress explained nginx ingress controller' }],
-      docs: [{ t: 'Ingress', u: 'https://kubernetes.io/docs/concepts/services-networking/ingress/' }]
+      videos: [{ l: 'Ingress explained', q: 'kubernetes ingress and gateway api explained' }],
+      docs: [
+        { t: 'Ingress', u: 'https://kubernetes.io/docs/concepts/services-networking/ingress/' },
+        { t: 'Gateway API', u: 'https://kubernetes.io/docs/concepts/services-networking/gateway/' }
+      ]
     },
     {
       id: 'a2', title: 'Helm: packaging Kubernetes apps', xp: 100, min: 35, diagram: 'helm',
@@ -132,7 +179,7 @@ helm install cv ./cvapi --set image.tag=0.2.0
 helm upgrade cv ./cvapi -f values-prod.yaml
 helm rollback cv 1
 helm template ./cvapi   # render YAML without installing (great for learning)</pre>
-<div class="callout job">🎯 Canonical's own answer to "packaging + day-2 operations" is <b>charms</b> (next tracks). Know Helm well, then be able to say: "Helm handles install-time templating; charms also handle day-2: config changes, relations, upgrades, backups." That shows product understanding.</div>`,
+<div class="callout job">Canonical's own answer to "packaging + day-2 operations" is <b>charms</b> (next tracks). Know Helm well, then be able to say: "Helm handles install-time templating; charms also handle day-2: config changes, relations, upgrades, backups." That shows product understanding.</div>`,
       steps: [
         {
           t: 'concept', h: 'Templates + values = YAML', d: 'helm',
@@ -140,7 +187,7 @@ helm template ./cvapi   # render YAML without installing (great for learning)</p
 <p>A <b>release</b> is one installed copy of a chart, with numbered revisions you can roll back to.</p>`
         },
         {
-          t: 'example', h: 'See exactly what Helm will apply',
+          t: 'example', run: true, h: 'See exactly what Helm will apply',
           code: `helm create cvapi
 helm template demo ./cvapi --set replicaCount=3 --set image.tag=0.2.0 | grep -E "replicas|image:"`,
           out: `  replicas: 3
@@ -167,7 +214,7 @@ Rollback was a success! Happy Helming!`
           t: 'check', q: 'What does Helm NOT do that a Juju charm does?',
           o: [
             'React to events after install (config changes, relations, upgrades logic)',
-            'Template YAML',
+            'Fill in templates with values that differ between dev and production',
             'Roll back a release',
             'Install several resources at once'
           ],
@@ -199,6 +246,26 @@ Rollback was a success! Happy Helming!`
         {
           q: 'Where do environment differences go?', o: ['separate charts', 'values files', 'image', 'etcd'], a: 1,
           e: 'values-dev.yaml, values-prod.yaml.'
+        },
+        {
+          q: 'You want one command for CI that installs the first time and updates later. Which?',
+          o: [
+            '<code>helm create</code>',
+            '<code>helm template</code>',
+            '<code>helm upgrade --install</code>',
+            '<code>helm pull --install</code>'
+          ], a: 2,
+          e: 'It can run again and again with the same result, which is what a pipeline needs.'
+        },
+        {
+          q: 'Which wins if a value is set in several places?',
+          o: [
+            'values.yaml in the chart',
+            '--set on the command line',
+            'the file given with -f',
+            'the default in the template'
+          ], a: 1,
+          e: 'From weak to strong: the chart’s values.yaml, then -f files, then --set.'
         }
       ],
       lab: {
@@ -233,10 +300,10 @@ mkdir -p deploy && cd deploy`,
   requests: { cpu: "500m", memory: "1Gi" }   # scheduler reserves this
   limits:   { cpu: "2",    memory: "2Gi", nvidia.com/gpu: 1 }</pre>
 <ul><li><b>requests</b> = used for scheduling (guaranteed). <b>limits</b> = hard cap (memory over limit → OOMKilled).</li>
-<li><b>HPA</b>: <code>kubectl autoscale deployment cvapi --min=2 --max=10 --cpu-percent=70</code> (needs metrics-server: <code>microk8s enable metrics-server</code>).</li>
+<li><b>HPA</b>: <code>kubectl autoscale deployment cvapi --min=2 --max=10 --cpu=70%</code> (needs metrics-server: <code>microk8s enable metrics-server</code>).</li>
 <li><b>GPUs</b>: <code>microk8s enable gpu</code> (NVIDIA operator); pods request <code>nvidia.com/gpu: 1</code>.</li>
 <li><b>Jobs / CronJobs</b>: run-to-completion work: batch inference, nightly retraining.</li></ul>
-<div class="callout job">🎯 The Kubeflow team targets "GPU-accelerated bare-metal". Explaining requests vs limits and GPU scheduling, using your YOLO training experience, is a strong interview moment.</div>`,
+<div class="callout job">The Kubeflow team targets "GPU-accelerated bare-metal". Explaining requests vs limits and GPU scheduling, using your YOLO training experience, is a strong interview moment.</div>`,
       steps: [
         {
           t: 'concept', h: 'Requests vs limits', d: 'reqLimits',
@@ -289,14 +356,45 @@ trainer-0   0/1    OOMKilled 3
       ],
       quiz: [
         { q: 'Scheduler uses ___ to place pods', o: ['limits', 'requests', 'labels only', 'image size'], a: 1, e: 'Requests.' },
-        { q: 'Nightly retraining should be a…', o: ['Deployment', 'CronJob', 'Service', 'DaemonSet'], a: 1, e: 'CronJob creates Jobs on a schedule.' }
+        { q: 'Nightly retraining should be a…', o: ['Deployment', 'CronJob', 'Service', 'DaemonSet'], a: 1, e: 'CronJob creates Jobs on a schedule.' },
+        {
+          q: 'Exit code 137 on a training pod usually means…',
+          o: ['a Python syntax error', 'a missing image', 'a readiness probe that failed too often', 'killed for using too much memory'], a: 3,
+          e: '137 = 128 + 9 (SIGKILL). Check <code>Last State: OOMKilled</code>, then raise the limit or use a smaller batch.'
+        },
+        {
+          q: 'A container goes over its CPU limit. What happens?',
+          o: ['It is slowed down', 'It is killed', 'It moves to another node', 'It gets more replicas'], a: 0,
+          e: 'CPU can be shared out over time, so it is throttled. Memory cannot, so there the container is killed.'
+        }
       ],
+      yaml: {
+        title: 'Scale on CPU',
+        tpl: `apiVersion: autoscaling/v2
+kind: [[HorizontalPodAutoscaler]]
+metadata:
+  name: cvapi
+spec:
+  [[scaleTargetRef]]:
+    apiVersion: apps/v1
+    kind: [[Deployment]]
+    name: cvapi
+  [[minReplicas]]: 2
+  [[maxReplicas]]: 10
+  [[metrics]]:
+  - type: Resource
+    resource:
+      name: [[cpu]]
+      target:
+        type: Utilization
+        averageUtilization: 70`
+      },
       lab: {
         title: 'Autoscale', where: 'cluster',
         steps: [
           {
             min: 25, t: 'Enable metrics-server, add requests, create HPA',
-            c: 'microk8s enable metrics-server && kubectl set resources deploy/reviews-api --requests=cpu=100m,memory=256Mi && kubectl autoscale deployment reviews-api --min=2 --max=6 --cpu-percent=50',
+            c: 'microk8s enable metrics-server && kubectl set resources deploy/reviews-api --requests=cpu=100m,memory=256Mi && kubectl autoscale deployment reviews-api --min=2 --max=6 --cpu=50%',
             how: ['The HPA computes % of the CPU request, so requests must be set first.']
           },
           {
@@ -387,8 +485,60 @@ no`
         {
           q: 'Role is namespaced; cluster-wide equivalent is…', o: ['GlobalRole', 'ClusterRole', 'AdminRole', 'NodeRole'], a: 1,
           e: 'ClusterRole + ClusterRoleBinding.'
+        },
+        {
+          q: 'A pod must list pods through the API. What does it need?',
+          o: [
+            'The kubeconfig of an admin, mounted as a file',
+            'A Secret with your password',
+            'A ServiceAccount, a Role and a RoleBinding',
+            'A NodePort Service'
+          ], a: 2,
+          e: 'The account is the identity, the Role is the permission, and the binding connects them.'
+        },
+        {
+          q: 'How do you check whether an account may do something, without trying it?',
+          o: [
+            '<code>kubectl describe node</code>',
+            '<code>kubectl auth can-i</code>',
+            '<code>kubectl top pod</code>',
+            '<code>kubectl config view</code>'
+          ], a: 1,
+          e: 'For example: <code>kubectl auth can-i list pods --as=system:serviceaccount:dev:trainer -n dev</code>.'
+        },
+        {
+          q: 'Why not simply give every app <code>cluster-admin</code>?',
+          o: [
+            'RBAC checks for it slow down the API server',
+            'Only one app can have it',
+            'It is not free',
+            'One hacked app would own the whole cluster'
+          ], a: 3,
+          e: 'Least privilege: each identity gets only what it needs, so a break-in stays small.'
         }
       ],
+      yaml: {
+        title: 'Let the trainer read pods, and nothing more',
+        tpl: `apiVersion: rbac.authorization.k8s.io/v1
+kind: [[Role]]
+metadata: { name: pod-reader, namespace: dev }
+rules:
+- apiGroups: [""]
+  [[resources]]: ["pods"]
+  [[verbs]]: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: [[RoleBinding]]
+metadata: { name: trainer-reads-pods, namespace: dev }
+[[subjects]]:
+- kind: [[ServiceAccount]]
+  name: trainer
+  namespace: dev
+[[roleRef]]:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: [[pod-reader]]`
+      },
       lab: {
         title: 'Least privilege', where: 'cluster',
         steps: [
@@ -443,7 +593,7 @@ app.mount("/metrics", make_asgi_app())
 def predict(img):
     with INFER.time():
         return model(img)</pre>
-<div class="callout job">🎯 Canonical ships this as <b>COS (Canonical Observability Stack)</b>: Prometheus, Loki, Grafana, Tempo deployed with Juju. Charms integrate with it via relations.</div>`,
+<div class="callout job">Canonical ships this as <b>COS (Canonical Observability Stack)</b>: Prometheus, Loki, Grafana, Tempo deployed with Juju. Charms integrate with it via relations.</div>`,
       steps: [
         {
           t: 'concept', h: 'Three signals, three questions', d: 'observability',
@@ -475,7 +625,7 @@ inference_seconds_bucket{le="0.25"} 1003.0`,
         {
           t: 'check',
           q: 'Logs say "timeout" in the API, MLflow and the DB. You want to know which one caused it for one request. Use…',
-          o: ['A distributed trace with a request id', 'More log lines', 'A CPU metric', 'kubectl top'],
+          o: ['A distributed trace with a request id', 'More log lines from the database', 'A CPU metric', 'kubectl top'],
           a: 0,
           e: 'A trace links spans of one request across services and shows where the time was spent.'
         },
@@ -500,6 +650,26 @@ inference_seconds_bucket{le="0.25"} 1003.0`,
         {
           q: 'Canonical deploys its observability stack with…', o: ['Helm only', 'Juju (COS)', 'Ansible', 'Terraform only'], a: 1,
           e: 'COS / COS Lite via Juju.'
+        },
+        {
+          q: 'Prometheus gets metrics by…',
+          o: [
+            'fetching /metrics from each target',
+            'reading the log files',
+            'waiting for apps to send emails',
+            'asking etcd'
+          ], a: 0,
+          e: 'It pulls on a schedule. That way it also notices when a target stops answering.'
+        },
+        {
+          q: 'Which alert is most useful at 3 am?',
+          o: [
+            'CPU has been at 80% on one node for 10 minutes',
+            'A pod restarted once',
+            '5% of requests have failed for 10 minutes',
+            'Disk use grew by 1% today'
+          ], a: 2,
+          e: 'Alert on what users feel. The other numbers help you find the cause afterwards.'
         }
       ],
       lab: {
@@ -554,7 +724,7 @@ LATENCY.observe(time.perf_counter() - start)`
       body: `<p>Kubernetes can be extended with <b>CustomResourceDefinitions</b>: new object kinds like <code>Notebook</code>, <code>InferenceService</code>, <code>Profile</code> (all used by Kubeflow). An <b>operator</b> is a controller that reconciles those custom objects: it encodes human ops knowledge in code.</p>
 <pre>kubectl get crd | grep kubeflow
 kubectl get notebooks -A</pre>
-<div class="analogy">🧑‍🔧 An operator is an SRE who never sleeps: "if the DB primary dies, promote a replica, update the config, notify".</div>
+<div class="analogy">An operator is an SRE who never sleeps: "if the DB primary dies, promote a replica, update the config, notify".</div>
 <p>Juju charms are operators too, written in Python with the <code>ops</code> library, and they can manage things <i>outside</i> Kubernetes (VMs, bare metal) and integrate with each other.</p>`,
       steps: [
         {
@@ -590,7 +760,7 @@ kubeflow-user    eda      3d`
           o: [
             'It is written with ops in Python and can manage machines and cross-app integrations, not only K8s objects',
             "It can't run on Kubernetes",
-            'It has no reconciliation logic',
+            'It has no reconcile loop: it runs once at install time and leaves the rest to Kubernetes',
             'It is a Helm chart'
           ],
           a: 0,
@@ -616,6 +786,26 @@ kubeflow-user    eda      3d`
             'a special node type that runs add-ons'
           ],
           a: 1, e: 'Controller + CRDs + domain knowledge.'
+        },
+        {
+          q: 'What does a CustomResourceDefinition add to the cluster?',
+          o: ['A new controller that runs in etcd', 'A new kind of object in the API', 'A container runtime', 'A faster scheduler'], a: 1,
+          e: 'After that, <code>kubectl get notebooks</code> works. Acting on those objects is the job of the operator.'
+        },
+        {
+          q: 'Reconcile runs twice in a row and nothing has changed. What should the second run do?',
+          o: ['Create the objects again', 'Delete and recreate everything', 'Raise an error', 'Nothing'], a: 3,
+          e: 'Reconcile must be idempotent: compare the real state with the desired one and only fix the difference.'
+        },
+        {
+          q: 'When is an operator worth writing?',
+          o: [
+            'The app needs care after install: backups, upgrades',
+            'For any app that has a Deployment and a Service',
+            'When Helm is not installed',
+            'To make an app start faster'
+          ], a: 0,
+          e: 'It puts the knowledge of a human operator into code. For a simple stateless app, a chart is enough.'
         }
       ],
       lab: {
@@ -643,6 +833,16 @@ kubeflow-user    eda      3d`
       q: 'helm rollback cv 1 →',
       o: ['deletes release cv', 'reverts to revision 1', 'renders revision 1 locally', 'upgrades to chart v1'],
       a: 1, e: 'Revision history.'
+    },
+    {
+      q: 'An HPA shows <code>&lt;unknown&gt;/70%</code>. What do you check first?',
+      o: ['CPU requests and metrics-server', 'The image tag', 'The readiness probe and the Service', 'The number of namespaces'], a: 0,
+      e: 'The percentage is used CPU divided by requested CPU. Without both numbers there is nothing to compute.'
+    },
+    {
+      q: 'A chart worked in dev and must run in prod with 5 replicas. What changes?',
+      o: ['The templates', 'The image', 'Only the values', 'The chart name'], a: 2,
+      e: 'Same chart, other values file: what you tested is what you ship.'
     }
   ]
 };

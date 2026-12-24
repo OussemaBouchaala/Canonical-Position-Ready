@@ -1,25 +1,25 @@
 // Kubernetes core: from the declarative idea to debugging a broken app.
 export default {
-  id: 'k8s1', icon: '☸️', title: 'Kubernetes Core (zero → confident)', req: 'Kubernetes: the #1 gap on your CV',
+  id: 'k8s1', title: 'Kubernetes Core (zero → confident)', req: 'Kubernetes: the #1 gap on your CV',
   intro: 'The biggest gap on your CV. We go slowly, with the simulator in every lesson: read a concept, then type the commands and watch the cluster react.',
   lessons: [
     {
       id: 'k1', title: 'Why Kubernetes? The declarative mindset', xp: 80, min: 25, diagram: 'k8sArch', missions: ['first'],
       body: `<p>Docker runs containers on <b>one</b> machine. In production you have many machines, containers crash, traffic spikes, nodes die. Kubernetes is a system where you <b>declare the desired state</b> ("3 copies of cvapi:0.3, reachable on port 80") and controllers work 24/7 to make reality match.</p>
-<div class="analogy">🌡️ <b>Thermostat analogy:</b> you don't say "heat for 10 minutes". You say "I want 21°C". The thermostat keeps checking and correcting. Kubernetes controllers are thermostats for your apps. This loop is called <b>reconciliation</b>.</div>
+<div class="analogy"><b>Thermostat analogy:</b> you don't say "heat for 10 minutes". You say "I want 21°C". The thermostat keeps checking and correcting. Kubernetes controllers are thermostats for your apps. This loop is called <b>reconciliation</b>.</div>
 <h3>The pieces (see diagram)</h3>
 <ul><li><b>kube-apiserver</b>: the single front door. kubectl, controllers and kubelets all talk to it.</li>
 <li><b>etcd</b>: database storing the desired state.</li>
 <li><b>scheduler</b>: decides which node a new pod goes to.</li>
 <li><b>controller-manager</b>: the thermostat loops.</li>
 <li><b>kubelet</b> (on each node): actually starts containers via containerd.</li></ul>
-<div class="callout job">🎯 Juju charms are <i>also</i> reconciliation loops (operators). Understanding this one idea connects Kubernetes, operators, Juju and Charmed Kubeflow.</div>`,
+<div class="callout job">Juju charms are <i>also</i> reconciliation loops (operators). Understanding this one idea connects Kubernetes, operators, Juju and Charmed Kubeflow.</div>`,
       steps: [
         {
           t: 'concept', h: 'Imperative vs declarative',
           html: `<p><b>Imperative</b>: "start a container, then another, then if one dies start a new one…". You describe <i>steps</i>.</p>
 <p><b>Declarative</b>: "there should be 3 copies of cvapi:0.3". You describe the <i>result</i> and the system figures out the steps, now and forever.</p>
-<div class="analogy">🚕 <b>Analogy:</b> giving a taxi driver turn-by-turn directions vs just saying the address. With the address, the driver handles roadworks and detours by themselves.</div>`
+<div class="analogy"><b>Analogy:</b> giving a taxi driver turn-by-turn directions vs just saying the address. With the address, the driver handles roadworks and detours by themselves.</div>`
         },
         {
           t: 'concept', h: 'The reconciliation loop', d: 'reconcile',
@@ -28,7 +28,7 @@ export default {
 <p>Nobody "runs" a deployment. You store a wish in etcd, and controllers keep making it true. Juju charms, Kubeflow operators and the Deployment controller all work this way.</p>`
         },
         {
-          t: 'example', h: 'Talk to the API server like kubectl does',
+          t: 'example', run: true, h: 'Talk to the API server like kubectl does',
           code: `kubectl get nodes -v=6 2>&1 | grep GET
 kubectl get --raw /api/v1/namespaces/default/pods | head -c 120`,
           out: `GET https://127.0.0.1:16443/api/v1/nodes?limit=500 200 OK in 12 milliseconds
@@ -48,7 +48,7 @@ kubectl get --raw /api/v1/namespaces/default/pods | head -c 120`,
         {
           t: 'check',
           q: 'You declare replicas: 3 and someone deletes one pod by hand. Who notices and fixes it?',
-          o: ['The ReplicaSet controller (in controller-manager)', 'etcd', "The kubelet on the dead pod's node", 'Nobody until you re-apply'],
+          o: ['The ReplicaSet controller (in controller-manager)', 'etcd', 'The kubelet on the node where the pod was running', 'Nobody until you re-apply'],
           a: 0,
           e: 'The ReplicaSet controller sees 2 ≠ 3 and creates a pod; the scheduler then picks a node for it.'
         },
@@ -89,8 +89,8 @@ kubectl get --raw /api/v1/namespaces/default/pods | head -c 120`,
         steps: [
           {
             min: 30, t: 'Install MicroK8s with snap (in your terminal)',
-            c: 'microk8s version || sudo snap install microk8s --classic --channel=1.31/stable',
-            how: ['MicroK8s is already installed on your PC, so this only prints the version.']
+            c: 'microk8s version || sudo snap install microk8s --classic --channel=1.36/stable',
+            how: ['If MicroK8s is installed already, this only prints its version.']
           },
           {
             t: 'Add yourself to the group and wait until ready',
@@ -141,8 +141,8 @@ spec:
       - name: api
         image: ghcr.io/you/cvapi:0.1.0
         ports: [{ containerPort: 8000 }]</pre>
-<div class="analogy">🐑 <b>Pets vs cattle:</b> pods are cattle with numbers (cvapi-7d9f-x2k), not pets with names. One dies → a replacement appears. Never fall in love with a pod.</div>
-<div class="callout tip">💡 <b>Labels</b> are the glue of Kubernetes. Deployments find their pods by label, Services find pods by label. 80% of beginner bugs = label mismatch.</div>
+<div class="analogy"><b>Pets vs cattle:</b> pods are cattle with numbers (cvapi-7d9f-x2k), not pets with names. One dies → a replacement appears. Never fall in love with a pod.</div>
+<div class="callout tip"><b>Labels</b> are the glue of Kubernetes. Deployments find their pods by label, Services find pods by label. 80% of beginner bugs = label mismatch.</div>
 <p>Now go to the <b>Simulator tab</b>: create a deployment, delete a pod and watch it come back.</p>`,
       steps: [
         {
@@ -214,7 +214,12 @@ cvapi-7d9f-z1c   0/1    ContainerCreating`,
           o: ['the container image name', 'template.metadata.labels', 'the namespace of the Deployment', 'the hostname label of the node'],
           a: 1, e: 'Otherwise the API rejects the Deployment.'
         },
-        { q: 'Smallest deployable unit in Kubernetes?', o: ['Container', 'Pod', 'Node', 'Deployment'], a: 1, e: 'Pod.' }
+        { q: 'Smallest deployable unit in Kubernetes?', o: ['Container', 'Pod', 'Node', 'Deployment'], a: 1, e: 'Pod.' },
+        {
+          q: 'What sits between a Deployment and its pods?',
+          o: ['A ReplicaSet', 'A Service', 'A kubelet', 'A Namespace'], a: 0,
+          e: 'The Deployment makes one ReplicaSet per version, and that one keeps the number of pods. This is what makes a rollback fast.'
+        }
       ],
       yaml: {
         title: 'Fix the Deployment',
@@ -248,7 +253,7 @@ spec:
             how: ['Open a **second** terminal for this and leave it running; -w means watch.']
           },
           {
-            t: 'Delete one pod, watch it come back', c: 'kubectl delete pod $(kubectl get pods -l app=web -o name | head -1)',
+            t: 'Delete one pod, watch it come back', c: 'kubectl delete $(kubectl get pods -l app=web -o name | head -1)',
             how: ['Back in the first terminal. In the second, one pod goes Terminating and a new one appears within seconds.'],
             see: 'Still 3 pods Running, one with a younger AGE.'
           },
@@ -283,7 +288,7 @@ spec:
 <tr><td>NodePort</td><td>nodeIP:30000-32767</td><td>quick testing</td></tr>
 <tr><td>LoadBalancer</td><td>external IP (cloud / MetalLB)</td><td>production entrypoint</td></tr></table>
 <p>Inside the cluster, DNS name is <code>cvapi.&lt;namespace&gt;.svc.cluster.local</code>, or just <code>cvapi</code> from the same namespace.</p>
-<div class="analogy">📞 A Service is a company switchboard number. Employees (pods) come and go, the number stays the same.</div>`,
+<div class="analogy">A Service is a company switchboard number. Employees (pods) come and go, the number stays the same.</div>`,
       steps: [
         {
           t: 'concept', h: 'Why pods need a Service',
@@ -310,7 +315,7 @@ Address: 10.152.183.94`,
         {
           t: 'predict',
           q: 'You scale cvapi from 3 to 0 replicas. What does <code>curl cvapi/health</code> do now?',
-          a: 'It fails (connection refused or timeout). The Service and its DNS name still exist, but its endpoints list is empty, so there is nowhere to send traffic. kubectl get endpoints cvapi shows <none>.'
+          a: 'It fails (connection refused or timeout). The Service and its DNS name still exist, but no pod is behind it, so there is nowhere to send traffic. <code>kubectl get endpointslices</code> shows no addresses.'
         },
         {
           t: 'check', q: 'MLflow runs in namespace "mlflow", your API in "dev". Which URL works from the API?',
@@ -349,6 +354,16 @@ Address: 10.152.183.94`,
             'targetPort is the external port opened on every node'
           ],
           a: 1, e: 'Service :80 → container :8000.'
+        },
+        {
+          q: 'A pod is Running but its readiness probe fails. Does the Service send it traffic?',
+          o: [
+            'Yes, Running is enough',
+            'Yes, but only half of it',
+            'No, until the probe passes',
+            'No, and the pod is deleted'
+          ], a: 2,
+          e: 'Only Ready pods are marked ready in the EndpointSlice, and that list is what the Service uses.'
         }
       ],
       yaml: {
@@ -375,7 +390,7 @@ spec:
             see: 'The nginx welcome HTML.'
           },
           {
-            t: 'See the endpoints (pod IPs behind the service)', c: 'kubectl get endpoints web',
+            t: 'See the endpoints (pod IPs behind the service)', c: 'kubectl get endpointslices -l kubernetes.io/service-name=web',
             how: ['These are the pod IPs the Service load-balances to. Delete a pod and run it again: the IPs change, the Service name does not.']
           },
           {
@@ -393,7 +408,7 @@ spec:
 kubectl set image deployment/cvapi api=ghcr.io/you/cvapi:0.2.0
 kubectl rollout status deployment/cvapi
 kubectl rollout history deployment/cvapi
-kubectl rollout undo deployment/cvapi        # 🚑 back to 0.1.0</pre>
+kubectl rollout undo deployment/cvapi        # back to 0.1.0</pre>
 <p>A rolling update creates a <i>new</i> ReplicaSet and shifts pods over gradually. The old ReplicaSet is kept (scaled to 0), which is why <code>undo</code> is instant.</p>
 <p><b>Probes</b> make rollouts safe:</p>
 <pre>readinessProbe:   # "can I receive traffic?"
@@ -401,7 +416,7 @@ kubectl rollout undo deployment/cvapi        # 🚑 back to 0.1.0</pre>
 livenessProbe:    # "am I stuck? restart me"
   httpGet: { path: /health, port: 8000 }
   initialDelaySeconds: 20   # ML models load slowly!</pre>
-<div class="callout tip">💡 ML gotcha: a YOLO model takes seconds to load. Without a readinessProbe, traffic hits a pod that isn't ready → errors during every deploy.</div>`,
+<div class="callout tip">ML gotcha: a YOLO model takes seconds to load. Without a readinessProbe, traffic hits a pod that isn't ready → errors during every deploy.</div>`,
       steps: [
         {
           t: 'concept', h: 'A rolling update, frame by frame', d: 'rollout',
@@ -472,8 +487,55 @@ cvapi-6c4b-p2x   1/1   Running   0   43s   ← Ready only after the model loaded
             'kubectl keeps the old YAML locally'
           ],
           a: 1, e: 'It just scales the old RS back up.'
+        },
+        {
+          q: 'With <code>maxSurge: 1</code> and <code>maxUnavailable: 0</code>, how does an update of 3 pods go?',
+          o: [
+            'All old pods stop, then the new ones start',
+            'One new pod starts, then one old one stops',
+            'Three new pods start at the same time',
+            'Old pods are changed in place'
+          ], a: 1,
+          e: 'There are at most 4 pods and always at least 3 available: slower, but without a gap.'
+        },
+        {
+          q: 'The liveness probe checks the database. The database goes down for 5 minutes. What happens?',
+          o: [
+            'Kubernetes restarts the database',
+            'Traffic moves to another cluster',
+            'The pods wait calmly',
+            'All pods get restarted for nothing'
+          ], a: 3,
+          e: 'Liveness should only test the process itself. Checks of other systems belong in readiness, if anywhere.'
         }
       ],
+      yaml: {
+        title: 'Update without downtime',
+        tpl: `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cvapi
+spec:
+  replicas: 3
+  [[strategy]]:
+    type: [[RollingUpdate]]
+    rollingUpdate:
+      maxSurge: 1
+      [[maxUnavailable]]: 0
+  selector:
+    matchLabels: { app: cvapi }
+  template:
+    metadata:
+      labels: { app: cvapi }
+    spec:
+      containers:
+      - name: api
+        image: ghcr.io/you/cvapi:0.2.0
+        [[readinessProbe]]:
+          [[httpGet]]: { path: /ready, port: 8000 }
+        [[livenessProbe]]:
+          httpGet: { path: /health, port: 8000 }`
+      },
       lab: {
         title: 'Roll forward, roll back', where: 'cluster',
         steps: [
@@ -517,7 +579,7 @@ volumes:
   persistentVolumeClaim: { claimName: models-pvc }</pre>
 <p><b>PersistentVolumeClaim</b>: "I need 10Gi of disk". The storage class (MicroK8s: <code>microk8s enable hostpath-storage</code>) provides a PersistentVolume.</p>
 <p><b>Namespaces</b> = folders for resources (<code>kubeflow</code>, <code>dev</code>, <code>prod</code>). In Juju, each model is a namespace.</p>
-<div class="callout">⚠️ Secrets are only base64-encoded, not encrypted by default. Anyone with read access can decode them.</div>`,
+<div class="callout">Secrets are only base64-encoded, not encrypted by default. Anyone with read access can decode them.</div>`,
       steps: [
         {
           t: 'concept', h: 'Config outside the image',
@@ -552,7 +614,7 @@ sleep 60; kubectl exec deploy/cvapi -- cat /etc/cvapi/threshold`,
           t: 'check', q: 'You changed a ConfigMap used via envFrom. The app still uses the old value. Why?',
           o: [
             'Env vars are read only when the container starts',
-            'ConfigMaps are cached for 24 hours',
+            'The API server caches ConfigMaps for 24 hours',
             'You must also change the Secret',
             'envFrom only works with Secrets'
           ],
@@ -591,8 +653,36 @@ sleep 60; kubectl exec deploy/cvapi -- cat /etc/cvapi/threshold`,
           ],
           a: 2, e: 'ConfigMaps max ~1MB; use PVC or S3/MinIO.'
         },
-        { q: 'In Juju on Kubernetes, a model maps to…', o: ['a pod', 'a namespace', 'a node', 'a container'], a: 1, e: 'One model = one namespace.' }
+        { q: 'In Juju on Kubernetes, a model maps to…', o: ['a pod', 'a namespace', 'a node', 'a container'], a: 1, e: 'One model = one namespace.' },
+        {
+          q: 'A pod with a PersistentVolumeClaim is deleted and replaced. What about its data?',
+          o: ['Still there: the claim outlives the pod', 'Gone: a claim is deleted together with its pod', 'Copied into the image', 'Moved to etcd'], a: 0,
+          e: 'The new pod mounts the same claim. Data in the container itself, or in an emptyDir, would be gone.'
+        }
       ],
+      yaml: {
+        title: 'Settings and a password for a pod',
+        tpl: `apiVersion: v1
+kind: Pod
+metadata:
+  name: cvapi
+spec:
+  containers:
+  - name: api
+    image: ghcr.io/you/cvapi:0.2.0
+    [[envFrom]]:
+    - [[configMapRef]]: { name: cvapi-cfg }
+    env:
+    - name: DB_PASSWORD
+      [[valueFrom]]:
+        [[secretKeyRef]]: { name: db, key: password }
+    [[volumeMounts]]:
+    - name: models
+      [[mountPath]]: /models
+  [[volumes]]:
+  - name: models
+    [[persistentVolumeClaim]]: { claimName: models }`
+      },
       lab: {
         title: 'Config-driven API', where: 'reviews',
         setup: `cd {reviews}
@@ -695,7 +785,7 @@ kubectl describe pod &lt;p&gt;               # Events at the bottom!
 kubectl logs &lt;p&gt; [-c container] [--previous]
 kubectl exec -it &lt;p&gt; -- sh             # look inside
 kubectl get events --sort-by=.lastTimestamp
-kubectl get endpoints &lt;svc&gt;            # empty = selector mismatch</pre>
+kubectl get endpointslices             # no addresses = selector mismatch</pre>
 <table class="matrix"><tr><th>Status</th><th>Usual cause</th></tr>
 <tr><td>ImagePullBackOff</td><td>wrong image/tag, private registry without imagePullSecret</td></tr>
 <tr><td>CrashLoopBackOff</td><td>app exits: read <code>logs --previous</code></td></tr>
@@ -731,19 +821,19 @@ KeyError: 'DB_URL'`,
         {
           t: 'check',
           q: 'Pod status: <code>ImagePullBackOff</code>, image <code>ghcr.io/you/cvapi:0.3</code>. What do you check first?',
-          o: ['The tag exists and the registry needs no missing imagePullSecret', 'Container logs', 'The Service selector', 'CPU limits'],
+          o: ['The tag exists and the registry needs no missing imagePullSecret', 'The container logs of the last run with --previous, for a stack trace', 'The Service selector', 'CPU limits'],
           a: 0,
           e: 'The container never started, so there are no logs. It is either a wrong name/tag or missing registry credentials.'
         },
         {
           t: 'check', q: 'Pods are Running and Ready but the Service returns nothing. What next?',
-          o: ['kubectl get endpoints <svc>: compare selector with pod labels', 'Delete the pods', 'Restart the API server', 'Increase replicas'],
+          o: ['kubectl get endpointslices: compare selector with pod labels', 'Delete the pods', 'Restart kube-proxy and CoreDNS so that the rules are rebuilt', 'Increase replicas'],
           a: 0, e: 'Empty endpoints = the selector matches no Ready pod, almost always a label typo.'
         },
         {
           t: 'key',
           items: [
-            'get pods → describe (Events!) → logs (--previous) → exec → get events → get endpoints.',
+            'get pods → describe (Events!) → logs (--previous) → exec → get events → get endpointslices.',
             'Pending = scheduling; ImagePullBackOff = image/registry; CrashLoopBackOff = the app exits; OOMKilled = memory limit.',
             'Fix the source (Deployment, Service) rather than patching pods.'
           ]
@@ -759,7 +849,7 @@ KeyError: 'DB_URL'`,
       quiz: [
         {
           q: 'Pod in CrashLoopBackOff. First command?',
-          o: ['kubectl delete ns <namespace>', 'kubectl logs <pod> --previous', 'kubectl scale deploy --replicas=0', 'sudo reboot the node'],
+          o: ['kubectl delete ns &lt;namespace&gt;', 'kubectl logs &lt;pod&gt; --previous', 'kubectl scale deploy --replicas=0', 'sudo reboot the node'],
           a: 1, e: 'See why the previous container died.'
         },
         {
@@ -776,6 +866,16 @@ KeyError: 'DB_URL'`,
           q: 'Pod Pending forever with "Insufficient nvidia.com/gpu"',
           o: ['the image name is wrong', 'no node has a free GPU', 'the readiness probe fails', 'a mounted secret is missing'],
           a: 1, e: "Scheduler can't place it."
+        },
+        {
+          q: '<code>kubectl logs</code> is empty and the pod is in ImagePullBackOff. Where is the reason?',
+          o: [
+            'In <code>kubectl logs --previous</code> of the same pod',
+            'In the logs of another pod',
+            'In the events of <code>kubectl describe pod</code>',
+            'In the Service'
+          ], a: 2,
+          e: 'The container never started, so it never logged anything. The kubelet writes the pull error as an event.'
         }
       ],
       lab: {
@@ -822,6 +922,11 @@ KeyError: 'DB_URL'`,
       q: 'Where do you look first in describe output?',
       o: ['Labels at the top', 'Events at the bottom', 'the apiVersion field', 'the Annotations section'],
       a: 1, e: 'Events tell you what happened.'
+    },
+    {
+      q: 'Users see errors for some seconds at each deploy. What is probably missing?',
+      o: ['A second namespace', 'A bigger image', 'A NodePort', 'A readiness probe'], a: 3,
+      e: 'Without it a pod gets traffic as soon as it starts, before the app can answer.'
     }
   ]
 };
